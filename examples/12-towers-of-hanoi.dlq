@@ -1,0 +1,49 @@
+// Towers of Hanoi as a planning problem: move the four rings from the left
+// stick to the right one, one ring at a time, never a larger ring onto a
+// smaller one. A state is where each ring is (r1 the smallest .. r4).
+// Step-wise evaluation is a breadth-first search over the states: a step
+// derives the states one move further, ~{ .. } keeps a state that was
+// "not reached yet", so each state is reached by a shortest plan, and the
+// counter numbers the states so that each one remembers the state it came
+// from (old_), as the paths of the minpath example do. plan then walks
+// back from the goal: 15 moves, the fewest possible for four rings.
+
+declare
+    stick(name string) ext;
+    third(a string, b string, other string) ext;   // the stick that is neither a nor b
+    start(r1 string, r2 string, r3 string, r4 string) ext;
+    finish(r1 string, r2 string, r3 string, r4 string) ext;
+    state(num counter, old_ int, moves int, r1 string, r2 string, r3 string, r4 string,
+          ring int, from_ string, to_ string);
+    on_plan(num int);
+    plan(move int, ring int, from_ string, to_ string);
+
+facts
+    stick('left'); stick('middle'); stick('right');
+    third('left', 'middle', 'right'); third('middle', 'left', 'right');
+    third('left', 'right', 'middle'); third('right', 'left', 'middle');
+    third('middle', 'right', 'left'); third('right', 'middle', 'left');
+    start('left', 'left', 'left', 'left');
+    finish('right', 'right', 'right', 'right');
+
+rules
+    state(CNT, 0, 0, A, B, C, D, 0, '', '') :- start(A, B, C, D);
+
+    // ring 1, the smallest, is always on top: it may go to either other stick
+    state(CNT, N, M + 1, T, B, C, D, 1, A, T) :- state(N, _, M, A, B, C, D, _, _, _),
+        stick(T), ne(T, A), ~{ state(_, _, _, T, B, C, D, _, _, _) };
+    // a larger ring moves when every smaller ring sits on the third stick
+    state(CNT, N, M + 1, A, T, C, D, 2, B, T) :- state(N, _, M, A, B, C, D, _, _, _),
+        third(B, T, A), ~{ state(_, _, _, A, T, C, D, _, _, _) };
+    state(CNT, N, M + 1, A, B, T, D, 3, C, T) :- state(N, _, M, A, B, C, D, _, _, _),
+        third(C, T, A), eq(B, A), ~{ state(_, _, _, A, B, T, D, _, _, _) };
+    state(CNT, N, M + 1, A, B, C, T, 4, D, T) :- state(N, _, M, A, B, C, D, _, _, _),
+        third(D, T, A), eq(B, A), eq(C, A), ~{ state(_, _, _, A, B, C, T, _, _, _) };
+
+    // the plan: from the goal back along old_ to the start
+    on_plan(N) :- finish(A, B, C, D), state(N, _, _, A, B, C, D, _, _, _);
+    on_plan(OLD) :- on_plan(N), state(N, OLD, _, _, _, _, _, _, _, _), ne(OLD, 0);
+    plan(M, R, F, T) :- on_plan(N), state(N, _, M, _, _, _, _, R, F, T), gt(M, 0);
+
+goal
+    ?- plan(Move, Ring, From, To);

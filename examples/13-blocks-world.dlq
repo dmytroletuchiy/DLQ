@@ -1,0 +1,49 @@
+// Planning in the blocks world: Sussman's anomaly. c lies on a, a and b on
+// the table, and the goal is a on b on c. Reaching one half of the goal
+// first undoes the other, so a planner must interleave them.
+// A state is where each block is. As in the Towers of Hanoi, step-wise
+// evaluation searches breadth first: ~{ .. } admits a state only while it
+// is "not reached yet", so each state is reached by a shortest plan, and
+// the counter links every state to the one it came from. A block moves
+// when nothing is on it, onto the table or onto another block that is free.
+
+declare
+    block(name string) ext;
+    place(name string) ext;
+    start(a string, b string, c string) ext;
+    finish(a string, b string, c string) ext;
+    room(place string, x string, y string);
+    state(num counter, old_ int, moves int, a string, b string, c string,
+          block string, to_ string);
+    on_plan(num int);
+    plan(move int, block string, to_ string);
+
+facts
+    block('a'); block('b'); block('c');
+    place('table'); place('a'); place('b'); place('c');
+    start('table', 'table', 'a');      // a and b on the table, c on a
+    finish('b', 'c', 'table');         // a on b, b on c, c on the table
+
+rules
+    // place P has room when the other two blocks stand on X and Y:
+    // the table always, a block when neither of them is on it
+    room('table', X, Y) :- place(X), place(Y);
+    room(P, X, Y) :- block(P), place(X), place(Y), ne(P, X), ne(P, Y);
+
+    state(CNT, 0, 0, A, B, C, '', '') :- start(A, B, C);
+    state(CNT, N, M + 1, P, B, C, 'a', P) :- state(N, _, M, A, B, C, _, _),
+        room('a', B, C), room(P, B, C), ne(P, 'a'), ne(P, A),
+        ~{ state(_, _, _, P, B, C, _, _) };
+    state(CNT, N, M + 1, A, P, C, 'b', P) :- state(N, _, M, A, B, C, _, _),
+        room('b', A, C), room(P, A, C), ne(P, 'b'), ne(P, B),
+        ~{ state(_, _, _, A, P, C, _, _) };
+    state(CNT, N, M + 1, A, B, P, 'c', P) :- state(N, _, M, A, B, C, _, _),
+        room('c', A, B), room(P, A, B), ne(P, 'c'), ne(P, C),
+        ~{ state(_, _, _, A, B, P, _, _) };
+
+    on_plan(N) :- finish(A, B, C), state(N, _, _, A, B, C, _, _);
+    on_plan(OLD) :- on_plan(N), state(N, OLD, _, _, _, _, _, _), ne(OLD, 0);
+    plan(M, X, P) :- on_plan(N), state(N, _, M, _, _, _, X, P), gt(M, 0);
+
+goal
+    ?- plan(Move, Block, To);
