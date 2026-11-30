@@ -132,6 +132,24 @@ pub unsafe extern "C" fn dlq_standalone_svg(ptr: *const u8, len: usize) -> usize
     put(dlq_core::layout::standalone(&svg))
 }
 
+/// The outline of the program in `ptr[..len]` (predicates, facts with their
+/// positions, sections) for the Data tab. Returns the JSON's length at `dlq_out_ptr()`.
+///
+/// # Safety
+/// `ptr[..len]` must be readable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dlq_outline(ptr: *const u8, len: usize) -> usize {
+    let src = String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(ptr, len) });
+    put(dlq_core::outline::outline(&src))
+}
+
+/// The loaded data tables (at most 1000 rows each) as JSON at `dlq_out_ptr()`.
+#[unsafe(no_mangle)]
+pub extern "C" fn dlq_data_list() -> usize {
+    let json = DATA.with(|d| dlq_core::outline::tables_json(&d.borrow(), 1000));
+    put(json)
+}
+
 /// Forgets all data files.
 #[unsafe(no_mangle)]
 pub extern "C" fn dlq_data_clear() {

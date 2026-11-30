@@ -165,4 +165,16 @@ pub struct Program {
     pub restrictions: Vec<Restriction>,
     /// `goal ?- p(..);` — only what the goals depend on is computed.
     pub goals: Vec<Atom>,
+    /// Per fact: its whole item, the trailing `;` included (for editors).
+    pub fact_spans: Vec<Span>,
+    /// The sections in order of appearance (for editors).
+    pub sections: Vec<SectionSpan>,
+}
+
+/// A section of the program: its keyword and where its last item ends.
+#[derive(Clone, Debug)]
+pub struct SectionSpan {
+    pub name: String,
+    pub keyword: Span,
+    pub end: usize,
 }

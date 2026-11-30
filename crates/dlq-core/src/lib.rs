@@ -15,6 +15,7 @@ pub mod graph;
 pub mod json;
 pub mod layout;
 pub mod lexer;
+pub mod outline;
 pub mod parser;
 mod search;
 pub mod sqlite;

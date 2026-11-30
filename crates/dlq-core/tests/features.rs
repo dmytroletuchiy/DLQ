@@ -210,6 +210,23 @@ fn sql_export_creates_and_fills_the_derived_tables() {
     assert!(csv.starts_with("num,old_,beg,end_,len\n"));
 }
 
+// ---- outline (the IDE's Data tab) ----
+
+#[test]
+fn outline_lists_predicates_facts_with_positions_and_sections() {
+    let src = "declare\n  node(p string) ext;\n  arc(a string, b string, len int) ext;\nfacts\n  node('a'); node('b');\n  arc('a', 'b', -10);\nrules\n  arc('b', 'c', 1 + 2);\n";
+    let o = dlq_core::outline::outline(src);
+    // two predicates with their columns
+    assert!(o.contains(r#"{"name":"arc","ext":true,"line":3,"col":3,"fields":[{"name":"a","type":"string"},{"name":"b","type":"string"},{"name":"len","type":"int"}]}"#), "{o}");
+    // facts with values and exact spans (the `;` included), also bodiless rules
+    assert!(o.contains(r#"{"pred":"node","cells":[{"text":"'a'","value":"a"}],"start":[5,3],"end":[5,13]}"#), "{o}");
+    assert!(o.contains(r#"{"text":"-10","value":-10}"#), "{o}");
+    assert!(o.contains(r#"{"text":"1 + 2","value":null}"#), "an expression keeps its text");
+    assert!(o.contains(r#""start":[8,3],"end":[8,24]}"#), "the fact in the rules section: {o}");
+    // sections, with where their last item ends
+    assert!(o.contains(r#"{"name":"facts","start":[4,1],"end":[6,22]}"#), "{o}");
+}
+
 // ---- model search ----
 
 fn search(src: &str, mode: RunMode) -> Outcome {

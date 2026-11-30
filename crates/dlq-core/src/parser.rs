@@ -26,14 +26,20 @@ pub fn parse(tokens: &[Token], diags: &mut Vec<Diagnostic>) -> Program {
     let mut section = Section::None;
     while !p.at_eof() {
         if let Some(s) = p.section_keyword() {
+            let keyword = p.span();
+            let Tok::Ident(name) = p.peek().clone() else { unreachable!() };
             p.pos += 1;
+            prog.sections.push(SectionSpan { name: name.to_ascii_lowercase(), keyword, end: keyword.end });
             section = s;
             continue;
         }
         let start = p.pos;
         let res = match section {
             Section::Declare => p.decl().map(|d| prog.decls.push(d)),
-            Section::Facts => p.fact().map(|a| prog.facts.push(a)),
+            Section::Facts => p.fact().map(|(a, span)| {
+                prog.facts.push(a);
+                prog.fact_spans.push(span);
+            }),
             Section::Rules => p.rule_or_fact(&mut prog),
             Section::Restrictions => p.restriction().map(|r| prog.restrictions.push(r)),
             Section::Goal => p.goal().map(|a| prog.goals.push(a)),
@@ -41,6 +47,8 @@ pub fn parse(tokens: &[Token], diags: &mut Vec<Diagnostic>) -> Program {
         };
         if res.is_err() {
             p.recover(start);
+        } else if let Some(s) = prog.sections.last_mut() {
+            s.end = p.prev_span().end;
         }
     }
     prog
@@ -222,10 +230,12 @@ impl Parser<'_> {
 
     // ---- facts, rules, restrictions ----
 
-    fn fact(&mut self) -> PResult<Atom> {
+    /// A fact and its whole item (the `;` included).
+    fn fact(&mut self) -> PResult<(Atom, Span)> {
         let a = self.atom()?;
-        self.expect(&Tok::Semi, "';'")?;
-        Ok(a)
+        let end = self.expect(&Tok::Semi, "';'")?;
+        let span = a.span.join(end);
+        Ok((a, span))
     }
 
     /// `?- p(..);` (the `?-` is optional).
@@ -241,6 +251,7 @@ impl Parser<'_> {
     fn rule_or_fact(&mut self, prog: &mut Program) -> PResult<()> {
         let head = self.atom()?;
         if self.eat(&Tok::Semi) {
+            prog.fact_spans.push(head.span.join(self.prev_span()));
             prog.facts.push(head);
             return Ok(());
         }
