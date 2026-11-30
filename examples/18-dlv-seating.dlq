@@ -1,0 +1,37 @@
+// mode: search
+// From the DLV User Manual, Example 2-34: seat people at the tables of a
+// restaurant so that no table has more people than chairs, friends sit
+// together and people who dislike each other sit apart. The manual seats
+// 24 people at 3 tables and leaves out its data; here 7 people sit at
+// 3 tables of 3 chairs.
+// DLV guesses at(P,T) v not_at(P,T) and counts with #count in its
+// constraints. In DLQ a person takes a table while they have no other (the
+// rule negates itself, so model search enumerates the seatings), an
+// aggregate counts each table, and the restrictions reject the seatings
+// that break a rule.
+
+declare
+    person(name string) ext;
+    table_(t int) ext;
+    chairs(n int) ext;
+    like(a string, b string) ext;
+    dislike(a string, b string) ext;
+    at(person string, t int);
+    seated(t int, people int);
+
+facts
+    person('ann'); person('bob'); person('cid'); person('dan');
+    person('eve'); person('fay'); person('gus');
+    table_(1); table_(2); table_(3);
+    chairs(3);
+    like('ann', 'bob'); like('cid', 'dan'); like('eve', 'fay');
+    dislike('ann', 'cid'); dislike('bob', 'eve'); dislike('dan', 'gus');
+
+rules
+    at(P, T) :- person(P), table_(T), ~[ at(P, T2), ne(T2, T) ];
+    seated(T, count()) :- at(_, T);
+
+restrictions
+    incorr_db(concat('table ', str(T), ' has too few chairs')) :- seated(T, N), chairs(C), gt(N, C);
+    incorr_db(concat(A, ' and ', B, ' should sit together')) :- like(A, B), at(A, T), ~at(B, T);
+    incorr_db(concat(A, ' and ', B, ' should sit apart')) :- dislike(A, B), at(A, T), at(B, T);

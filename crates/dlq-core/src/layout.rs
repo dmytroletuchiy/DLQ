@@ -430,6 +430,43 @@ fn midpoint(pts: &[(f64, f64)]) -> (f64, f64) {
     pts[0]
 }
 
+/// The direction of the edge where its label stands: the segment holding the midpoint.
+fn direction_at_middle(pts: &[(f64, f64)]) -> (f64, f64) {
+    let seg = |i: usize| ((pts[i + 1].0 - pts[i].0).powi(2) + (pts[i + 1].1 - pts[i].1).powi(2)).sqrt();
+    let mut left = (0..pts.len() - 1).map(seg).sum::<f64>() / 2.0;
+    for i in 0..pts.len() - 1 {
+        let s = seg(i);
+        if s >= left && s > 0.0 {
+            return (pts[i + 1].0 - pts[i].0, pts[i + 1].1 - pts[i].1);
+        }
+        left -= s;
+    }
+    (0.0, 1.0)
+}
+
+/// Where an edge's label goes, so that the edge does not run through it: beside a
+/// steep edge (to its right) and above a flat one, further off the more the edge
+/// slants. The label's x, its vertical centre and its text anchor.
+fn label_spot(r: &Routed, label: &str) -> (f64, f64, &'static str) {
+    const GAP: f64 = 5.0;
+    const HALF_HEIGHT: f64 = 6.0; // half the height of an 11px label
+    let (lx, ly) = r.label_at;
+    if r.self_loop {
+        return (lx, ly, "start");
+    }
+    let (dx, dy) = direction_at_middle(&r.points);
+    let half_width = label.chars().count() as f64 * 3.2;
+    if dy.abs() >= dx.abs() {
+        // steep: right of the edge, clear of it over the label's height
+        let drift = if dy == 0.0 { 0.0 } else { (dx / dy).abs() * HALF_HEIGHT };
+        (lx + GAP + drift, ly, "start")
+    } else {
+        // flat: above the edge, clear of it over the label's width
+        let drift = if dx == 0.0 { 0.0 } else { (dy / dx).abs() * half_width };
+        (lx, ly - GAP - HALF_HEIGHT - drift, "middle")
+    }
+}
+
 /// A smooth path through the points (Catmull-Rom as cubic Béziers).
 fn path_d(pts: &[(f64, f64)], self_loop: bool) -> String {
     let mut d = format!("M{:.1},{:.1}", pts[0].0, pts[0].1);
@@ -471,7 +508,7 @@ const STANDALONE_STYLE: &str = "
 .g-grp0 .shape{fill:#eef4ff}.g-grp1 .shape{fill:#effaf1}.g-grp2 .shape{fill:#fff6e8}
 .g-grp3 .shape{fill:#f8efff}.g-grp4 .shape{fill:#ecfbfb}.g-grp5 .shape{fill:#fdeef0}
 .g-edge path{fill:none;stroke:#666;stroke-width:1.2}
-.g-edge text{font:11px Helvetica,Arial,sans-serif;fill:#555}
+.g-edge text{font:11px Helvetica,Arial,sans-serif;fill:#555;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
 .g-edge.partial path{stroke:#0f766e;stroke-dasharray:5 3}.g-edge.partial text{fill:#0f766e}
 .g-edge.full path{stroke:#c2410c}.g-edge.full text{fill:#c2410c}
 .g-edge.cyclic path{stroke:#c62828;stroke-width:2.2}.g-edge.cyclic text{fill:#c62828}
@@ -492,7 +529,19 @@ pub fn standalone(svg: &str) -> String {
 /// SVG of a laid-out graph. Nodes carry `data-id` (and `data-line`/`data-col`
 /// when `lines` is given) so a page can link them to the source.
 pub fn svg(g: &Graph, lay: &Layout, lines: Option<&LineIndex>, standalone: bool) -> String {
-    let (w, h) = (lay.width.ceil().max(40.0), lay.height.ceil().max(40.0));
+    // labels beside an edge may reach past the nodes: the drawing holds them too
+    let label_right = g
+        .edges
+        .iter()
+        .zip(&lay.edges)
+        .filter(|(e, _)| !e.label.is_empty())
+        .map(|(e, r)| {
+            let (x, _, anchor) = label_spot(r, &e.label);
+            let width = e.label.chars().count() as f64 * 6.4;
+            if anchor == "middle" { x + width / 2.0 } else { x + width }
+        })
+        .fold(0.0_f64, f64::max);
+    let (w, h) = ((lay.width.max(label_right + 6.0)).ceil().max(40.0), lay.height.ceil().max(40.0));
     let mut s = String::with_capacity(4096);
     let _ = write!(
         s,
@@ -514,8 +563,8 @@ pub fn svg(g: &Graph, lay: &Layout, lines: Option<&LineIndex>, standalone: bool)
         let class = if EDGE_CLASSES.contains(&e.class.as_str()) { e.class.as_str() } else { "other" };
         let _ = write!(s, "<g class=\"g-edge {class}\"><path d=\"{}\" marker-end=\"url(#dlq-arrow-{class})\"/>", path_d(&r.points, r.self_loop));
         if !e.label.is_empty() {
-            let anchor = if r.self_loop { "start" } else { "middle" };
-            let _ = write!(s, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"{anchor}\" dy=\"-3\">{}</text>", r.label_at.0 + if r.self_loop { 0.0 } else { 4.0 }, r.label_at.1, esc(&e.label));
+            let (x, y, anchor) = label_spot(r, &e.label);
+            let _ = write!(s, "<text x=\"{x:.1}\" y=\"{y:.1}\" text-anchor=\"{anchor}\" dy=\"0.35em\">{}</text>", esc(&e.label));
         }
         s.push_str("</g>");
     }

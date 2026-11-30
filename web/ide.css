@@ -377,7 +377,8 @@ tr.why:hover td { background: color-mix(in srgb, var(--accent) 10%, transparent)
 .dlq-graph .g-node[data-line], .dlq-graph .g-node[data-fact] { cursor: pointer; }
 .dlq-graph .g-node[data-line]:hover .shape, .dlq-graph .g-node[data-fact]:hover .shape { stroke: var(--accent); stroke-width: 2; }
 .dlq-graph .g-edge path { fill: none; stroke: var(--muted); stroke-width: 1.2; }
-.dlq-graph .g-edge text { font: 11px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--muted); }
+/* A halo in the background colour: an edge that passes near a label breaks around it. */
+.dlq-graph .g-edge text { font: 11px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--muted); paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; }
 .dlq-graph .g-edge.partial path { stroke: var(--partial); stroke-dasharray: 5 3; }
 .dlq-graph .g-edge.partial text { fill: var(--partial); }
 .dlq-graph .g-edge.full path { stroke: var(--full); }

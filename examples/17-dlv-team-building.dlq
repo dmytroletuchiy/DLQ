@@ -1,0 +1,59 @@
+// From the DLV User Manual, Example 2-16: split five employees into two
+// projects. Married people and people of the same skill should not share a
+// project (priority 2, the more important); members of a project should
+// already know each other (priority 1). DLV states these as prioritised
+// weak constraints and keeps the models of least cost, level 2 first.
+// As in the spanning tree example, DLQ builds every split inside one model
+// - the counter numbers each partial split, one employee at a time - and
+// compares them with aggregates: the least priority-2 cost first, then the
+// least priority-1 cost among those. Two splits remain, mirror images of
+// each other, with costs 0 and 6, as in the manual.
+
+declare
+    employee(name string) ext;
+    order(name string, k int) ext;    // the order employees are placed in
+    project(name string) ext;
+    know(a string, b string) ext;
+    same_skill(a string, b string) ext;
+    married(a string, b string) ext;
+    pick(num counter, old_ int, employee string, project string);
+    member(split int, employee string, project string);
+    complete(split int);
+    penalty(split int, level int, a string, b string, weight int);
+    cost(split int, level int, total int);
+    least2(cost int);
+    top2(split int);
+    least1(cost int);
+    best(split int);
+    best_split(split int, employee string, project string);
+
+facts
+    employee('a'); employee('b'); employee('c'); employee('d'); employee('e');
+    order('a', 1); order('b', 2); order('c', 3); order('d', 4); order('e', 5);
+    project('p1'); project('p2');
+    know('a', 'b'); know('b', 'c'); know('c', 'd'); know('d', 'e');
+    same_skill('a', 'b');
+    married('c', 'd');
+
+rules
+    // every split: a project for each employee in turn
+    pick(CNT, 0, X, P) :- order(X, 1), project(P);
+    pick(CNT, N, X, P) :- pick(N, _, Y, _), order(Y, K), order(X, K + 1), project(P);
+    member(N, X, P) :- pick(N, _, X, P);
+    member(N, X, P) :- pick(N, OLD, _, _), member(OLD, X, P);
+    complete(N) :- pick(N, _, X, _), order(X, K), ~[ order(_, K2), gt(K2, K) ];
+
+    // the weak constraints, one penalty per violation; a zero-weight row
+    // gives every split a cost at both levels
+    penalty(N, L, '', '', 0) :- complete(N), order(_, L), le(L, 2);
+    penalty(N, 1, X, Y, 1) :- complete(N), member(N, X, P), member(N, Y, P), ne(X, Y), ~know(X, Y);
+    penalty(N, 2, X, Y, 1) :- complete(N), member(N, X, P), member(N, Y, P), ne(X, Y), married(X, Y);
+    penalty(N, 2, X, Y, 1) :- complete(N), member(N, X, P), member(N, Y, P), ne(X, Y), same_skill(X, Y);
+    cost(N, L, sum(W)) :- penalty(N, L, _, _, W);
+
+    // the best models: least priority-2 cost, then least priority-1 cost
+    least2(min(C)) :- cost(_, 2, C);
+    top2(N) :- cost(N, 2, C), least2(C);
+    least1(min(C)) :- top2(N), cost(N, 1, C);
+    best(N) :- top2(N), cost(N, 1, C), least1(C);
+    best_split(N, X, P) :- best(N), member(N, X, P);

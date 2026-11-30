@@ -1,0 +1,37 @@
+// mode: search
+// From the DLV User Manual, Example 4-2: three-colour a map in which
+// shangri_la is already blue. DLV guesses with a disjunctive rule,
+//     colored(C,red) v colored(C,blue) v colored(C,yellow) :- country(C).
+// and discards bad guesses with a constraint. In DLQ the guess is a rule
+// that negates itself - a country takes a colour while it has no other -
+// and model search enumerates the guesses; the restriction plays the part
+// of DLV's constraint. Two models remain.
+// DLV's brave reasoning asks what holds in some model, cautious reasoning
+// what holds in every one: here absurdistan and shangri_la are blue in
+// both models (cautious), technocratia and schilda swap red and yellow
+// (each colour of theirs is brave only).
+
+declare
+    borders(a string, b string) ext;
+    palette(colour string) ext;
+    precoloured(country string, colour string) ext;
+    country(name string);
+    coloured(country string, colour string);
+
+facts
+    borders('technocratia', 'absurdistan'); borders('technocratia', 'schilda');
+    borders('technocratia', 'shangri_la');  borders('schilda', 'absurdistan');
+    borders('schilda', 'shangri_la');
+    palette('red'); palette('blue'); palette('yellow');
+    precoloured('shangri_la', 'blue');
+
+rules
+    country(C) :- borders(C, _);
+    country(C) :- borders(_, C);
+
+    coloured(C, X) :- precoloured(C, X);
+    coloured(C, X) :- country(C), palette(X), ~[ coloured(C, Y), ne(Y, X) ];
+
+restrictions
+    incorr_db(concat(A, ' and ', B, ' share a colour')) :-
+        borders(A, B), coloured(A, X), coloured(B, X);

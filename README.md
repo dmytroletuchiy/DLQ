@@ -38,7 +38,12 @@ of Appendix G computed with partial attributives, and the same network stated
 directly and solved by search; collaboration distances (a breadth-first search
 by "not reached yet"), course prerequisites ("every prerequisite passed"), a
 bill of materials, an organisation chart with aggregates, strongly connected
-components, and, by model search, map colouring and task assignment.
+components, and, by model search, map colouring and task assignment. Planning:
+the Towers of Hanoi and the blocks world, by step-wise evaluation alone. And
+examples of the DLV User Manual stated in DLQ: map colouring with brave and
+cautious answers, the Cartoons Co. aggregates, a minimum spanning tree and team
+building (weak constraints as aggregates over alternatives the counter keeps
+apart), and seating.
 
 ## Authors
 

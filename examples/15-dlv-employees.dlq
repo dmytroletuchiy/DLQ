@@ -1,0 +1,42 @@
+// From the DLV User Manual, Examples 2-27 to 2-32: the Cartoons Co.
+// employees and DLV's aggregate functions. DLV writes an aggregate in the
+// body (#count{I : over1000(I,W)} = X); DLQ writes it in the head and
+// groups by the other head columns, and a comparison with the aggregate's
+// value goes into a rule over its result. DLQ sums over the solutions of
+// the body, one per employee, so two equal salaries both count - as DLV's
+// #sum{S,I : ..} does with the extra I.
+
+declare
+    emp(id int, name string, salary int) ext;
+    over1000(id int, salary int);
+    over1000nr(n int);
+    over1200nr(n int);
+    salary_total(total int);
+    lowest(salary int);
+    highest(salary int);
+    lowest_plain(salary int);
+    exists_lower_than(salary int);
+    warning(message string);
+
+facts
+    emp(1, 'goofie', 1250); emp(2, 'willy', 700); emp(3, 'woody', 750);
+    emp(4, 'jerry', 900);   emp(5, 'tom', 1050);
+
+rules
+    // 2-28 #count: how many earn more than 1000, and whether anyone earns over 1200
+    over1000(I, S) :- emp(I, _, S), gt(S, 1000);
+    over1000nr(count()) :- over1000(_, _);
+    over1200nr(count()) :- emp(_, _, S), gt(S, 1200);
+    warning('someone earns more than 1200') :- over1200nr(N), gt(N, 0);
+
+    // 2-29 #sum: the salaries in total, and a warning above 4500
+    salary_total(sum(S)) :- emp(_, _, S);
+    warning('salaries exceed 4500') :- salary_total(T), gt(T, 4500);
+
+    // 2-31 and 2-32 #min, #max
+    lowest(min(S)) :- emp(_, _, S);
+    highest(max(S)) :- emp(_, _, S);
+
+    // 2-31 again, without aggregates: a salary no other salary is below
+    exists_lower_than(W) :- emp(_, _, W), emp(_, _, W1), lt(W1, W);
+    lowest_plain(X) :- emp(_, _, X), ~exists_lower_than(X);
