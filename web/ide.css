@@ -114,6 +114,9 @@ body {
 .chip button { all: unset; cursor: pointer; margin-left: 4px; color: var(--muted); }
 
 .status { color: var(--muted); margin-left: auto; }
+.bar .gh { display: inline-flex; color: var(--muted); }
+.bar .gh:hover { color: var(--fg); }
+.bar .gh svg { display: block; }
 .status.bad { color: var(--err); }
 
 .split {
@@ -472,7 +475,7 @@ tbody tr:nth-child(even) { background: var(--row-alt); }
       "brand examples mode"
       "limit limit run"
       "data data export"
-      "status status status";
+      "status status gh";
     gap: 8px;
     padding: 8px 12px;
   }
@@ -486,6 +489,7 @@ tbody tr:nth-child(even) { background: var(--row-alt); }
   .data { grid-area: data; }
   .menu-wrap { grid-area: export; justify-self: end; }
   .status { grid-area: status; font-size: 12px; }
+  .bar .gh { grid-area: gh; justify-self: end; }
   .bar select, .bar input, .bar button { padding: 6px 8px; }
 
   .split { display: block; }

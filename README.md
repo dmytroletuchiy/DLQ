@@ -1,8 +1,11 @@
 # DLQ — Quantified Datalog
 
-A deductive-database language from the 2004 dissertation *Methods and means for
-deductive databases organization* (KhNURE), rebuilt as a standalone engine in
-Rust with a browser IDE (WebAssembly).
+A deductive-database language defined in the 2004 dissertation *Methods and
+means for deductive databases organization* (KhNURE). Its 2004 system, written
+in Delphi, translated DLQ programs into SQL and ran them on InterBase, Oracle or
+MS SQL Server. This repository is a new implementation, written from scratch in
+Rust in 2026: a standalone engine, no longer tied to a database, with a browser
+IDE (WebAssembly). Website and IDE: https://dlq-lang.org
 
 DLQ extends stratified Datalog with **quantifier expressions (attributives)**:
 
