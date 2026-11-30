@@ -54,7 +54,12 @@ cargo run -p dlq-cli -- examples/04-network-search.dlq --search
 cargo run -p dlq-cli -- prog.dlq --data facts/ --export-sql model.sql
 node tools/build-web.mjs        # then open web/index.html
 node tools/wasm-smoke.mjs
+node tools/publish-site.mjs     # build and publish https://dlq-lang.org
 ```
+
+The website (`web/site/` as the home page, the IDE under `/ide/`) is published
+by `tools/publish-site.mjs` to the public repository `dlq-lang.org`, which holds
+only the built files and is served by GitHub Pages.
 
 Needs Rust (stable) with the `wasm32-unknown-unknown` target, and Node for the
 web build. On Windows on ARM without the MSVC build tools, use the `gnullvm`
