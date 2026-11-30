@@ -1,3 +1,4 @@
+// picture: stacks plan start
 // Planning in the blocks world: Sussman's anomaly. c lies on a, a and b on
 // the table, and the goal is a on b on c. Reaching one half of the goal
 // first undoes the other, so a planner must interleave them.

@@ -1,3 +1,4 @@
+// picture: trees edge arc tree_cost best_cost root
 // From the DLV User Manual, Examples 2-15 and 2-33: a minimum spanning tree
 // of a weighted directed graph - every node but the root gets one incoming
 // arc, every node is reached from the root, and the arcs cost the least.

@@ -25,6 +25,7 @@
 
 <main>
   <section class="hero">
+    <div class="hero-text">
     <h1>DLQ <span>Quantified Datalog</span></h1>
     <p class="lead">A deductive database language: Datalog with quantifier expressions that read
       <em>“does not exist”</em> or <em>“does not exist yet”</em>, a counter type that numbers derived
@@ -33,6 +34,12 @@
       <a class="button primary" href="ide/">Try it in the browser</a>
       <a class="button" href="#example">See an example</a>
     </p>
+    </div>
+    <figure class="hero-picture" id="heroPicture" hidden>
+      <canvas aria-label="The Towers of Hanoi, solved move by move"></canvas>
+      <figcaption>The Towers of Hanoi, planned by step-wise evaluation:
+        <a href="ide/">open it in the IDE</a>.</figcaption>
+    </figure>
   </section>
 
   <section id="example">
@@ -143,7 +150,41 @@
 
 <footer class="bottom">© 2004–<span id="year">2026</span> <a href="#authors">The DLQ authors</a> · DLQ — Quantified Datalog · dlq-lang.org · <a href="https://github.com/dmytroletuchiy/DLQ">Source on GitHub</a></footer>
 
+<script src="picture.js"></script>
+<script src="hero.js"></script>
 <script>
+  // The hero plays the Towers of Hanoi in a loop (still, for readers who ask
+  // for less motion). The plan comes from hero.js, made when the site is built.
+  (function () {
+    const fig = document.getElementById('heroPicture');
+    if (!window.DLQPicture || !window.DLQ_HERO) return;
+    const pic = DLQPicture.build(DLQ_HERO.spec, DLQ_HERO.result);
+    if (pic.error) return;
+    fig.hidden = false;
+    const canvas = fig.querySelector('canvas');
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const FRAME_MS = 800;
+    const PAUSE = 2.5; // frames' worth of time on the solved puzzle
+    let t0 = performance.now();
+    function draw(now) {
+      const box = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.round(box.width);
+      const h = Math.round(box.height);
+      if (w > 1 && h > 1) {
+        if (canvas.width !== Math.round(w * dpr)) canvas.width = Math.round(w * dpr);
+        if (canvas.height !== Math.round(h * dpr)) canvas.height = Math.round(h * dpr);
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        let t = still ? pic.frames - 1 : (now - t0) / FRAME_MS;
+        if (t > pic.frames - 1 + PAUSE) { t0 = now; t = 0; }
+        DLQPicture.render(ctx, w, h, pic, Math.min(t, pic.frames - 1), DLQPicture.theme());
+      }
+      if (!still) requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+    if (still) new ResizeObserver(() => draw(performance.now())).observe(canvas);
+  })();
   // The copyright runs to the current year.
   document.getElementById('year').textContent = String(Math.max(2026, new Date().getFullYear()));
   // The address is assembled here so that it is not plain text for address harvesters.

@@ -65,7 +65,12 @@ a { color: var(--accent); }
 main { max-width: 960px; margin: 0 auto; padding: 0 16px; }
 section { padding: 40px 0 8px; scroll-margin-top: 56px; }
 
-.hero { padding-top: 64px; }
+.hero { padding-top: 64px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 32px; align-items: center; }
+.hero-picture { margin: 0; }
+.hero-picture[hidden] { display: none; }
+.hero:has(.hero-picture[hidden]) { grid-template-columns: minmax(0, 1fr); }
+.hero-picture canvas { display: block; width: 100%; aspect-ratio: 4 / 3; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.hero-picture figcaption { margin-top: 8px; font-size: 14px; color: var(--muted); }
 h1 { font-size: clamp(34px, 6vw, 52px); line-height: 1.1; margin: 0 0 16px; }
 h1 span { display: block; font-size: 0.45em; font-weight: 500; color: var(--muted); margin-top: 6px; }
 h2 { font-size: 24px; margin: 0 0 12px; }
@@ -133,6 +138,11 @@ code { font-family: var(--mono); font-size: 0.92em; }
   font-size: 14px;
 }
 .bottom a { color: inherit; }
+
+@media (max-width: 860px) {
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .hero-picture { max-width: 520px; }
+}
 
 /* Phones: the section links take a row of their own under the brand and the
    IDE button; the example runs edge to edge in a smaller face. */

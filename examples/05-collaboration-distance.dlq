@@ -1,3 +1,4 @@
+// picture: spread coauthor dist
 // Collaboration distance (an "Erdos number"): how many co-authorships
 // separate each author from Erdos. ~{ .. } reads "not reached yet": an author
 // gets a distance at the first step that reaches them, so the steps of the
