@@ -358,6 +358,13 @@ tr.why:hover td { background: color-mix(in srgb, var(--accent) 10%, transparent)
 .graph-wrap { flex: 1; min-height: 0; overflow: auto; background: var(--panel); padding: 8px; }
 .graph-wrap svg { display: block; max-width: none; }
 
+/* Picture: the result drawn as the problem looks, played as an animation */
+.picture-bar input[type="range"] { flex: 1; min-width: 80px; accent-color: var(--accent); }
+.picture-bar .play { min-width: 5.5em; }
+.picture-wrap { flex: 1; min-height: 0; position: relative; background: var(--panel); }
+.picture-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.picture-wrap .note { position: absolute; inset: 0; }
+
 .dlq-graph .g-node .shape { fill: var(--panel); stroke: var(--muted); stroke-width: 1.2; }
 .dlq-graph .g-grp0 .shape { fill: color-mix(in srgb, #4f7cff 13%, var(--panel)); }
 .dlq-graph .g-grp1 .shape { fill: color-mix(in srgb, #2e9d4f 13%, var(--panel)); }
@@ -501,6 +508,7 @@ tbody tr:nth-child(even) { background: var(--row-alt); }
   .tabs { padding: 8px 12px 0; }
   .table-wrap { max-height: 70vh; max-height: 70svh; }
   .graph-wrap { height: 70vh; height: 70svh; flex: none; }
+  .picture-wrap { height: 60vh; height: 60svh; flex: none; }
   .data-hint { padding: 8px 12px; }
   .data-wrap { padding: 10px 12px 20px; }
   th, td { padding: 3px 8px; }

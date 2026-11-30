@@ -1,4 +1,5 @@
 // mode: search
+// picture: colouring border colour
 // Colour a map so that no two neighbouring regions share a colour. A region
 // takes a colour when it has no other colour and no neighbour has that one;
 // colour depends on its own negation, so step-wise evaluation rejects the

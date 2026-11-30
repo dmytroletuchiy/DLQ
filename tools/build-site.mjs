@@ -17,7 +17,7 @@ execFileSync(process.execPath, [join(root, 'tools', 'build-web.mjs')], { stdio: 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'ide'), { recursive: true });
 cpSync(join(root, 'web', 'site'), out, { recursive: true });
-for (const f of ['index.html', 'ide.css', 'ide.js', 'dlq-wasm.js', 'examples.js']) {
+for (const f of ['index.html', 'ide.css', 'ide.js', 'picture.js', 'dlq-wasm.js', 'examples.js']) {
   cpSync(join(root, 'web', f), join(out, 'ide', f));
 }
 // The icons (tools/make-icons.py) serve both the home page and the IDE.

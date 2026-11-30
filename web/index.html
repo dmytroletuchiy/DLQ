@@ -66,6 +66,7 @@
     <nav class="views" id="views" aria-label="View">
       <button type="button" data-view="model" class="active">Model</button>
       <button type="button" data-view="graph">Graph</button>
+      <button type="button" data-view="picture" id="pictureTab" hidden>Picture</button>
     </nav>
     <div class="view" id="modelView">
       <nav class="models" id="models" hidden></nav>
@@ -87,10 +88,22 @@
       </div>
       <div class="graph-wrap" id="graphWrap"></div>
     </div>
+    <div class="view" id="pictureView" hidden>
+      <div class="graph-bar picture-bar">
+        <button type="button" id="picPlay" class="ghost play" title="Play the animation (Space)">&#9654; Play</button>
+        <button type="button" id="picPrev" class="ghost" title="The previous frame" aria-label="The previous frame">&#9664;</button>
+        <button type="button" id="picNext" class="ghost" title="The next frame" aria-label="The next frame">&#9654;</button>
+        <input type="range" id="picSlider" min="0" max="0" value="0" step="1" aria-label="Frame">
+        <span id="picCount" class="graph-note"></span>
+        <button type="button" id="picVideo" class="ghost" title="Record the animation as a video file">Video</button>
+      </div>
+      <div class="picture-wrap" id="pictureWrap"><canvas id="picCanvas"></canvas></div>
+    </div>
   </section>
 </main>
 <script src="examples.js"></script>
 <script src="dlq-wasm.js"></script>
+<script src="picture.js"></script>
 <script src="ide.js"></script>
 </body>
 </html>

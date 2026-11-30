@@ -1,3 +1,4 @@
+// picture: towers plan start stick
 // Towers of Hanoi as a planning problem: move the four rings from the left
 // stick to the right one, one ring at a time, never a larger ring onto a
 // smaller one. A state is where each ring is (r1 the smallest .. r4).

@@ -250,6 +250,7 @@
       currentRels = [];
       setStatus(`${errors} error(s)`, true);
       refreshGraphs();
+      refreshPicture();
       return;
     }
     const strata = r.strata.map((s) => s.join(', ')).join(' → ');
@@ -345,6 +346,7 @@
     currentRels = rels;
     showTable(items.find((x) => x.key === activeTab)?.table);
     refreshGraphs();
+    refreshPicture();
   }
 
   const MAX_ROWS = 2000;
@@ -419,8 +421,134 @@
     document.querySelectorAll('#views button').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
     $('modelView').hidden = v !== 'model';
     $('graphView').hidden = v !== 'graph';
+    $('pictureView').hidden = v !== 'picture';
     if (v === 'graph') showGraph();
+    if (v === 'picture') drawPicture();
+    else picPlaying = false;
   }
+
+  // ---- picture: the result drawn as the problem looks (web/picture.js) ----
+
+  const FRAME_MS = 900;
+  let picture = null; // the picture of lastResult, or { error }
+  let pictureOf = null; // the result and the line it was built from
+  let picT = 0; // the time over the picture's frames
+  let picPlaying = false;
+  let picAutoplay = false; // play the picture of the next run (an example was loaded)
+
+  function refreshPicture() {
+    const spec = window.DLQPicture ? DLQPicture.parse(src.value) : null;
+    $('pictureTab').hidden = !spec;
+    if (!spec) {
+      picture = null;
+      pictureOf = null;
+      picPlaying = false;
+      if (view === 'picture') setView('model');
+      return;
+    }
+    const key = JSON.stringify(spec);
+    if (!pictureOf || pictureOf.result !== lastResult || pictureOf.key !== key) {
+      picture = DLQPicture.build(spec, lastResult);
+      pictureOf = { result: lastResult, key };
+      picT = 0;
+      picPlaying = false;
+      $('picSlider').max = String(Math.max(0, (picture.frames || 1) - 1));
+    }
+    if (picAutoplay && !picture.error) {
+      picAutoplay = false;
+      setView('picture');
+      playPicture();
+    } else if (view === 'picture') {
+      drawPicture();
+    }
+  }
+
+  function drawPicture() {
+    const wrap = $('pictureWrap');
+    const canvas = $('picCanvas');
+    let note = wrap.querySelector('.note');
+    const bad = !picture || picture.error;
+    canvas.hidden = bad;
+    ['picPlay', 'picPrev', 'picNext', 'picSlider', 'picVideo'].forEach((id) => { $(id).disabled = bad; });
+    if (bad) {
+      if (!note) {
+        note = document.createElement('div');
+        note.className = 'note';
+        wrap.append(note);
+      }
+      note.textContent = picture ? picture.error : 'Run the program to see its picture.';
+      $('picCount').textContent = '';
+      return;
+    }
+    note?.remove();
+    const box = wrap.getBoundingClientRect();
+    if (box.width < 2 || box.height < 2) return;
+    const dpr = window.devicePixelRatio || 1;
+    const [w, h] = [Math.round(box.width), Math.round(box.height)];
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    DLQPicture.render(ctx, w, h, picture, picT, DLQPicture.theme());
+    const frame = Math.min(Math.floor(picT), picture.frames - 1);
+    $('picSlider').value = String(frame);
+    $('picCount').textContent = `${frame + 1} / ${picture.frames}`;
+    $('picPlay').innerHTML = picPlaying ? '&#10074;&#10074; Pause' : '&#9654; Play';
+  }
+
+  function playPicture() {
+    if (!picture || picture.error) return;
+    if (picT >= picture.frames - 1) picT = 0;
+    picPlaying = true;
+    let last = performance.now();
+    const tick = (now) => {
+      if (!picPlaying) { drawPicture(); return; }
+      picT = Math.min(picture.frames - 1, picT + (now - last) / FRAME_MS);
+      last = now;
+      if (picT >= picture.frames - 1) picPlaying = false;
+      drawPicture();
+      if (picPlaying) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  function seekPicture(t) {
+    if (!picture || picture.error) return;
+    picPlaying = false;
+    picT = Math.max(0, Math.min(picture.frames - 1, t));
+    drawPicture();
+  }
+
+  $('picPlay').addEventListener('click', () => {
+    if (picPlaying) { picPlaying = false; drawPicture(); } else playPicture();
+  });
+  $('picPrev').addEventListener('click', () => seekPicture(Math.ceil(picT) - 1));
+  $('picNext').addEventListener('click', () => seekPicture(Math.floor(picT) + 1));
+  $('picSlider').addEventListener('input', (e) => seekPicture(Number(e.target.value)));
+  new ResizeObserver(() => { if (view === 'picture') drawPicture(); }).observe($('pictureWrap'));
+  document.addEventListener('keydown', (e) => {
+    if (view !== 'picture' || e.key !== ' ' || e.target.closest('textarea, input, select, button')) return;
+    e.preventDefault();
+    $('picPlay').click();
+  });
+  $('picVideo').addEventListener('click', async () => {
+    if (!picture || picture.error) return;
+    const b = $('picVideo');
+    b.disabled = true;
+    picPlaying = false;
+    try {
+      const blob = await DLQPicture.record(picture, DLQPicture.theme(), FRAME_MS, (f) => { b.textContent = `Recording ${Math.round(f * 100)}%`; });
+      const name = examples[Number(select.value)]?.name ?? 'dlq-picture';
+      download(`${name}.${blob.type.includes('mp4') ? 'mp4' : 'webm'}`, blob);
+    } catch (e) {
+      setStatus(e.message, true);
+    } finally {
+      b.disabled = false;
+      b.textContent = 'Video';
+    }
+  });
 
   function showGraph() {
     const wrap = $('graphWrap');
@@ -1338,6 +1466,9 @@
     src.scrollTop = 0;
     modeSel.value = '0';
     applyPragma(ex.source);
+    // an example with a picture opens on it, playing
+    picAutoplay = Boolean(window.DLQPicture && DLQPicture.parse(ex.source));
+    if (!picAutoplay && view === 'picture') setView('model');
     src.dispatchEvent(new Event('input'));
     runProgram();
   });

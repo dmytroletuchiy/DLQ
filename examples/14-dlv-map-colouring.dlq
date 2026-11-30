@@ -1,4 +1,5 @@
 // mode: search
+// picture: colouring borders coloured
 // From the DLV User Manual, Example 4-2: three-colour a map in which
 // shangri_la is already blue. DLV guesses with a disjunctive rule,
 //     colored(C,red) v colored(C,blue) v colored(C,yellow) :- country(C).
