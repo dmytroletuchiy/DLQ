@@ -2,7 +2,7 @@
 // The monitoring network of Appendix G, stated as the text defines it:
 // "a point X is included in S if there is no point Y in S such that
 // cover(X, Y)". ground depends on its own negation, so the program is not
-// stratifiable and the 2004 system could not run it. Executor B (search)
+// stratifiable and the 2004 system could not run it. Model search
 // runs it: ~[..] reads "not yet" while deriving and must hold in the final
 // model, so each model is a maximal set of points that do not cover each
 // other. The aggregate gives each model its cost.

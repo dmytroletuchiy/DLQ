@@ -210,7 +210,7 @@ fn sql_export_creates_and_fills_the_derived_tables() {
     assert!(csv.starts_with("num,old_,beg,end_,len\n"));
 }
 
-// ---- executor B: search ----
+// ---- model search ----
 
 fn search(src: &str, mode: RunMode) -> Outcome {
     with(src, Options { mode, ..Options::default() })

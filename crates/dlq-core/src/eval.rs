@@ -1,6 +1,6 @@
-//! The engine shared by the two executors, and executor A (computation).
+//! The engine shared by the two evaluation modes, and step-wise evaluation.
 //!
-//! Executor A: strata run in dependency order. Within a stratum, step `j`
+//! Step-wise evaluation: strata run in dependency order. Within a stratum, step `j`
 //! evaluates every rule against the facts of steps `< j` and buffers what it
 //! derives; the buffer is stored with stamp `j` when the step ends (Jacobi
 //! order), so a partial attributive sees exactly the partial model of the
@@ -12,7 +12,7 @@
 //! true. Each combination is therefore considered once, which is what keeps
 //! counter-numbered predicates from re-deriving the same alternatives.
 //!
-//! Executor B (search) is in [`crate::search`].
+//! Model search is in [`crate::search`].
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -28,10 +28,10 @@ use crate::value::{Value, coerce, compare, same};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum RunMode {
-    /// Executor A: one model, step-wise.
+    /// Step-wise evaluation: one model.
     #[default]
     Compute,
-    /// Executor B: every fact-at-a-time derivation order.
+    /// Model search: every fact-at-a-time derivation order.
     Search,
     /// Search, keeping only the outcomes where each `~{..}` a rule relied on
     /// still holds in the final model.
@@ -320,7 +320,7 @@ impl<'c> Engine<'c> {
         }
     }
 
-    /// Executor A over all strata.
+    /// Step-wise evaluation over all strata.
     fn compute(&mut self, out: &mut Outcome) {
         let c = self.c;
         let mut step = 0u32;

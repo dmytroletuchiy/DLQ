@@ -1,9 +1,9 @@
-//! DLQ (Quantified Datalog): parser, analysis and two executors.
+//! DLQ (Quantified Datalog): parser, analysis and two evaluation modes.
 //!
 //! Pipeline: [`lexer`] -> [`parser`] (AST in [`ast`]) -> [`compile`] (name
-//! resolution, safety, stratification, query plans) -> [`eval`] (executor A:
-//! step-wise semi-naive computation) or [`search`] (executor B: search over
-//! derivation orders), both over the step-stamped fact store in [`store`].
+//! resolution, safety, stratification, query plans) -> [`eval`] (step-wise
+//! semi-naive evaluation) or [`search`] (model search over derivation
+//! orders), both over the step-stamped fact store in [`store`].
 //! [`data`] and [`sqlite`] load external tables and export models.
 
 pub mod ast;

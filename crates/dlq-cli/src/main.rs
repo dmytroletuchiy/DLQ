@@ -11,8 +11,8 @@ use dlq_core::{AnswerView, Options, RelationView, RunMode, graph, json, layout, 
 
 const USAGE: &str = "usage: dlq <file.dlq> [options]
   --check            parse and analyse only
-  --search           executor B: every derivation order (models up to renumbering)
-  --stable           search, keeping only outcomes where every ~{..} still holds at the end
+  --search           model search: every derivation order (models up to renumbering)
+  --stable           model search, keeping only outcomes where every ~{..} still holds at the end
   --data PATH        facts for ext predicates: a .csv file (named after its predicate),
                      a SQLite database (.db/.sqlite/.sqlite3), or a folder of them; repeatable
   --export-sql FILE  write the derived relations as an SQL script (CREATE TABLE + INSERT)

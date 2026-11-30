@@ -45,7 +45,7 @@ directly and solved by search.
 ## Layout
 
 ```
-crates/dlq-core   lexer, parser, analysis, plans, executors, data adapters, graphs + layout
+crates/dlq-core   lexer, parser, analysis, plans, evaluation, data adapters, graphs + layout
 crates/dlq-cli    `dlq` command-line runner
 crates/dlq-wasm   C-ABI entry points compiled to WebAssembly for the IDE
 web/              the browser IDE (static; opens from disk)
@@ -74,7 +74,11 @@ web build. On Windows on ARM without the MSVC build tools, use the `gnullvm`
 toolchain (`rustup override set stable-aarch64-pc-windows-gnullvm`); the
 `.cargo/config.toml` links it with the bundled `rust-lld`.
 
-## Executor A: computation
+## Evaluation modes
+
+DLQ has two: **step-wise evaluation** (the default) and **model search**.
+
+### Step-wise evaluation
 
 - Each strongly connected component of the predicate graph is a stratum. A
   full attributive and an aggregate are strict dependencies and may not close
@@ -88,10 +92,10 @@ toolchain (`rustup override set stable-aarch64-pc-windows-gnullvm`); the
   derived twice. Predicates with a `counter` column keep every derivation.
 - With a goal, only the strata the goal and the restrictions depend on run.
 
-## Executor B: search (`--search`, `--stable`; the IDE's mode selector)
+### Model search (`--search`, `--stable`; the IDE's mode selector)
 
-Strata whose result does not depend on the order of derivation run as in
-executor A. In a *choice* stratum — one that reads itself through `~{..}`, or
+Strata whose result does not depend on the order of derivation are evaluated
+step-wise. In a *choice* stratum — one that reads itself through `~{..}`, or
 through `~[..]` inside a recursive cycle, which search mode accepts — the
 search fires one rule instance at a time and branches on which. A branch ends
 when nothing more applies; it becomes a model if

@@ -1,7 +1,7 @@
-//! Executor B: search over derivation orders.
+//! Model search: search over derivation orders.
 //!
-//! Strata whose outcome does not depend on the order of derivation run
-//! deterministically (executor A). In a *choice* stratum (one whose rules read
+//! Strata whose outcome does not depend on the order of derivation are
+//! evaluated step-wise, deterministically. In a *choice* stratum (one whose rules read
 //! the stratum itself through `~{..}` or through a full attributive inside a
 //! recursive cycle) the search fires one rule instance at a time and branches
 //! on which one: an instance is applicable when its body holds in the current
