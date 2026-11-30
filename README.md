@@ -50,7 +50,8 @@ crates/dlq-cli    `dlq` command-line runner
 crates/dlq-wasm   C-ABI entry points compiled to WebAssembly for the IDE
 web/              the browser IDE (static; opens from disk)
 examples/         sample programs (also loaded into the IDE)
-tools/            build-web.mjs, wasm-smoke.mjs, publish-site.mjs, make-icons.py, make-sqlite-fixture.py
+tools/            build-web.mjs, build-site.mjs, wasm-smoke.mjs, make-icons.py, make-sqlite-fixture.py
+.github/          the CI workflow
 ```
 
 ## Build and run
@@ -62,12 +63,13 @@ cargo run -p dlq-cli -- examples/04-network-search.dlq --search
 cargo run -p dlq-cli -- prog.dlq --data facts/ --export-sql model.sql
 node tools/build-web.mjs        # then open web/index.html
 node tools/wasm-smoke.mjs
-node tools/publish-site.mjs     # build and publish https://dlq-lang.org
+node tools/build-site.mjs       # the website, into target/site
 ```
 
-The website (`web/site/` as the home page, the IDE under `/ide/`) is published
-by `tools/publish-site.mjs` to the public repository `dlq-lang.org`, which holds
-only the built files and is served by GitHub Pages.
+GitHub Actions (`.github/workflows/ci.yml`) runs the tests and the
+WebAssembly smoke test on every push and pull request. Each push to `main`
+then builds the website — `web/site/` as the home page, the IDE under `/ide/` —
+and deploys it to GitHub Pages at https://dlq-lang.org.
 
 Needs Rust (stable) with the `wasm32-unknown-unknown` target, and Node for the
 web build. On Windows on ARM without the MSVC build tools, use the `gnullvm`
