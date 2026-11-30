@@ -23,7 +23,8 @@ const USAGE: &str = "usage: dlq <file.dlq> [options]
   --max-steps N      steps per stratum (default 10000)
   --max-facts N      facts (default 1000000)
   --max-models N     models the search collects (default 50)
-  --max-states N     states the search expands (default 200000)";
+  --max-states N     states the search expands (default 200000)
+  --max-depth N      facts one derivation order of the search may derive (default 1000)";
 
 struct Cli {
     opts: Options,
@@ -54,12 +55,13 @@ fn parse_args() -> Result<Option<Cli>, String> {
                 graphs = Some(value()?);
                 opts.graphs = true;
             }
-            "--max-steps" | "--max-facts" | "--max-models" | "--max-states" => {
+            "--max-steps" | "--max-facts" | "--max-models" | "--max-states" | "--max-depth" => {
                 let n: usize = value()?.parse().map_err(|_| format!("{a} needs a number"))?;
                 match a.as_str() {
                     "--max-steps" => opts.max_steps = n.min(u32::MAX as usize) as u32,
                     "--max-facts" => opts.max_facts = n,
                     "--max-models" => opts.max_models = n.max(1),
+                    "--max-depth" => opts.max_depth = n.max(1),
                     _ => opts.max_states = n,
                 }
             }

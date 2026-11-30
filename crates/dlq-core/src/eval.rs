@@ -46,6 +46,9 @@ pub struct Options {
     pub max_facts: usize,
     pub max_models: usize,
     pub max_states: usize,
+    /// Facts one derivation order of the search may derive before the search
+    /// gives up on it as not converging.
+    pub max_depth: usize,
     /// Parse and analyse only; do not evaluate.
     pub analyze_only: bool,
     /// Tables for `ext` predicates.
@@ -62,6 +65,7 @@ impl Default for Options {
             max_facts: 1_000_000,
             max_models: 50,
             max_states: 200_000,
+            max_depth: 1_000,
             analyze_only: false,
             data: Vec::new(),
             graphs: false,

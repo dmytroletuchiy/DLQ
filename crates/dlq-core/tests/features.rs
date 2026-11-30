@@ -375,3 +375,14 @@ fn the_search_limit_is_reported() {
     assert!(!o.search.as_ref().unwrap().complete);
     assert!(o.stopped.as_deref().is_some_and(|m| m.contains("states")));
 }
+
+#[test]
+fn search_stops_a_derivation_order_that_does_not_end() {
+    // Under model search the counter numbers new sets of the monitoring network
+    // for ever along one derivation order: the search stops it at the depth
+    // limit with a message, where it used to overflow the stack.
+    let src = include_str!("../../../examples/03-monitoring.dlq");
+    let o = with(src, Options { mode: RunMode::Search, max_depth: 200, ..Options::default() });
+    assert!(!o.search.as_ref().unwrap().complete);
+    assert!(o.stopped.as_deref().is_some_and(|m| m.contains("does not converge")), "{:?}", o.stopped);
+}

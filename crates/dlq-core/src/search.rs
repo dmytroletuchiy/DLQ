@@ -25,7 +25,7 @@ use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
 use crate::compile::{AttrKind, Step};
-use crate::eval::{Derived, Engine, ModelView, Outcome, SearchStats, sources};
+use crate::eval::{Derived, Engine, Mark, ModelView, Outcome, SearchStats, sources};
 use crate::value::Value;
 
 pub(crate) fn run(engine: &mut Engine, stable: bool, out: &mut Outcome) {
@@ -41,7 +41,9 @@ pub(crate) fn run(engine: &mut Engine, stable: bool, out: &mut Outcome) {
         stopped: None,
         serial: 0,
     };
-    s.dfs(0);
+    let start = s.eng.mark();
+    s.explore();
+    s.eng.restore(&start);
     let Search { models, stats, stopped, serial: _, .. } = s;
     out.ran = true;
     out.stopped = stopped;
@@ -78,33 +80,82 @@ struct Search<'e, 'c> {
     serial: u32,
 }
 
+/// The search's work, on an explicit stack rather than the call stack: a
+/// derivation order may run to thousands of facts (a counter numbering new
+/// facts for ever), deeper than the call stack - above all WebAssembly's - holds.
+enum Task {
+    /// Evaluate the deterministic strata from this one, then branch or end.
+    Enter(usize),
+    /// Undo what an `Enter` derived.
+    Leave { mark: Mark, serial: u32 },
+    /// A choice point in this stratum.
+    Branch(usize),
+    /// Fire the next of a choice point's candidates.
+    Try { si: usize, cands: std::vec::IntoIter<Candidate> },
+    /// Undo a fired candidate once its subtree is explored.
+    Unfire { mark: Mark, serial: u32, key: (usize, Vec<u32>) },
+}
+
 impl Search<'_, '_> {
-    /// Explores from stratum `si`; returns false to stop the whole search.
-    fn dfs(&mut self, mut si: usize) -> bool {
+    /// Depth-first over the derivation orders; stops early at a limit or an error.
+    fn explore(&mut self) {
+        let mut stack = vec![Task::Enter(0)];
+        while let Some(task) = stack.pop() {
+            let more = match task {
+                Task::Enter(si) => self.enter(si, &mut stack),
+                Task::Leave { mark, serial } => {
+                    self.eng.restore(&mark);
+                    self.serial = serial;
+                    true
+                }
+                Task::Branch(si) => self.branch(si, &mut stack),
+                Task::Try { si, cands } => {
+                    self.try_next(si, cands, &mut stack);
+                    true
+                }
+                Task::Unfire { mark, serial, key } => {
+                    self.fired.pop();
+                    self.fired_keys.remove(&key);
+                    self.eng.restore(&mark);
+                    self.serial = serial;
+                    true
+                }
+            };
+            if !more {
+                return;
+            }
+        }
+    }
+
+    fn enter(&mut self, mut si: usize, stack: &mut Vec<Task>) -> bool {
         let c = self.eng.c;
-        let mark = self.eng.mark();
-        let serial = self.serial;
-        let mut more = true;
+        stack.push(Task::Leave { mark: self.eng.mark(), serial: self.serial });
         while si < c.strata.len() && !c.strata[si].choice {
             if let Err(m) = self.eng.run_stratum(&c.strata[si], &mut self.serial) {
                 self.stopped = Some(m);
-                more = false;
-                break;
+                return false;
             }
             si += 1;
         }
-        if more {
-            more = if si == c.strata.len() { self.leaf() } else { self.branch(si) };
+        if si == c.strata.len() {
+            return self.leaf();
         }
-        self.eng.restore(&mark);
-        self.serial = serial;
-        more
+        stack.push(Task::Branch(si));
+        true
     }
 
-    fn branch(&mut self, si: usize) -> bool {
+    fn branch(&mut self, si: usize, stack: &mut Vec<Task>) -> bool {
         if self.stats.states >= self.eng.opts.max_states {
             self.stats.complete = false;
             self.stopped = Some(format!("search stopped after {} states (the limit)", self.stats.states));
+            return false;
+        }
+        if self.fired.len() >= self.eng.opts.max_depth {
+            self.stats.complete = false;
+            self.stopped = Some(format!(
+                "search stopped: one derivation order passed {} facts without ending (the limit); the program does not converge under model search",
+                self.fired.len()
+            ));
             return false;
         }
         if !self.memo.insert(self.state_key(si)) {
@@ -113,9 +164,17 @@ impl Search<'_, '_> {
         self.stats.states += 1;
         let cands = self.candidates(si);
         if cands.is_empty() {
-            return self.dfs(si + 1);
+            stack.push(Task::Enter(si + 1));
+        } else {
+            stack.push(Task::Try { si, cands: cands.into_iter() });
         }
-        for cand in cands {
+        true
+    }
+
+    /// Fires the next candidate that derives a new fact, and schedules its
+    /// subtree, then its undoing, then the candidates after it.
+    fn try_next(&mut self, si: usize, mut cands: std::vec::IntoIter<Candidate>, stack: &mut Vec<Task>) {
+        while let Some(cand) = cands.next() {
             let mark = self.eng.mark();
             let serial = self.serial;
             self.serial += 1;
@@ -126,16 +185,11 @@ impl Search<'_, '_> {
             }
             self.fired_keys.insert(cand.key.clone());
             self.fired.push(Fired { rule: cand.rule, env: cand.env });
-            let more = self.branch(si);
-            self.fired.pop();
-            self.fired_keys.remove(&cand.key);
-            self.eng.restore(&mark);
-            self.serial = serial;
-            if !more {
-                return false;
-            }
+            stack.push(Task::Try { si, cands });
+            stack.push(Task::Unfire { mark, serial, key: cand.key });
+            stack.push(Task::Branch(si));
+            return;
         }
-        true
     }
 
     /// The rule instances of stratum `si` that may fire now.
