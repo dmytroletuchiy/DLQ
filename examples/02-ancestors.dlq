@@ -1,0 +1,25 @@
+// Ancestors, and people with no children or no known ancestors.
+// ~[ .. ] reads a lower stratum completely, so ancestor is computed first.
+
+declare
+    person(name string) ext;
+    parent(par string, child string) ext;
+    ancestor(anc string, descendant string);
+    childless(name string);
+    founder(name string);
+    generation(name string, depth int);
+
+facts
+    person('ann'); person('bob'); person('cid'); person('dan'); person('eve');
+    parent('ann', 'bob'); parent('bob', 'cid'); parent('bob', 'dan'); parent('cid', 'eve');
+
+rules
+    ancestor(X, Y) :- parent(X, Y);
+    ancestor(X, Z) :- ancestor(X, Y), parent(Y, Z);
+    childless(X) :- person(X), ~parent(X, _);
+    founder(X) :- person(X), ~[ ancestor(_, X) ];
+    generation(X, 0) :- founder(X);
+    generation(Y, D + 1) :- generation(X, D), parent(X, Y);
+
+restrictions
+    incorr_db(concat(X, ' is their own ancestor')) :- ancestor(X, X);

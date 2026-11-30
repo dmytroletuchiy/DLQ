@@ -1,0 +1,27 @@
+// Minimal paths on a graph (dissertation, Appendix B).
+// path numbers each derived path with the counter type.
+// ~{ .. } is a partial attributive: "does not exist yet" (at this step);
+// ~[ .. ] is a full attributive:    "does not exist" (in the final model).
+
+declare
+    node(point string[2]) ext;
+    arc(beg string[2], end_ string[2], len int) ext;
+    path(num counter, old_ int, beg string[2], end_ string[2], len int);
+    minpath(num int, old_ int, beg string[2], end_ string[2], len int);
+
+facts
+    node('a'); node('b'); node('c'); node('d'); node('e');
+    arc('a', 'b', 10); arc('a', 'c', 4); arc('c', 'b', 4);
+    arc('b', 'd', 2);  arc('c', 'd', 9); arc('d', 'e', 3);
+
+rules
+    path(CNT, 0, POINT, POINT, 0) :- node(POINT);
+    path(CNT, OLD, A, B, LAX + LXB) :- path(OLD, _, A, X, LAX), arc(X, B, LXB),
+        ~{ path(_, _, A, X, L1AX), lt(L1AX, LAX) },       // the path to X is still optimal
+        ~{ path(_, _, A, B, LAB), lt(LAB, LAX + LXB) };   // no shorter path to B yet
+    minpath(N, OLD, A, B, LEN) :- path(N, OLD, A, B, LEN),
+        ~[ path(_, _, A, B, L1), lt(L1, LEN) ];
+
+restrictions
+    // stop if a cycle was derived
+    incorr_db('cycle was occured') :- path(_, _, X, X, LEN), ne(LEN, 0);

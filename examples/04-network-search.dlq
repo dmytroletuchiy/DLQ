@@ -1,0 +1,25 @@
+// mode: search
+// The monitoring network of Appendix G, stated as the text defines it:
+// "a point X is included in S if there is no point Y in S such that
+// cover(X, Y)". ground depends on its own negation, so the program is not
+// stratifiable and the 2004 system could not run it. Executor B (search)
+// runs it: ~[..] reads "not yet" while deriving and must hold in the final
+// model, so each model is a maximal set of points that do not cover each
+// other. The aggregate gives each model its cost.
+
+declare
+    point(pnt string, cost int) ext;
+    cover(beg string, end_ string) ext;
+    ground(pnt string);
+    cost(total int);
+
+facts
+    point('p1', 4); point('p2', 3); point('p3', 5); point('p4', 2); point('p5', 3);
+    cover('p1', 'p2'); cover('p2', 'p1');
+    cover('p2', 'p3'); cover('p3', 'p2');
+    cover('p3', 'p4'); cover('p4', 'p3');
+    cover('p4', 'p5'); cover('p5', 'p4');
+
+rules
+    ground(X) :- point(X, _), ~[ ground(Y), cover(X, Y) ];
+    cost(sum(C)) :- ground(X), point(X, C);

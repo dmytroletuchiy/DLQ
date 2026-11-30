@@ -1,0 +1,13 @@
+[package]
+name = "dlq-cli"
+description = "Command-line runner for DLQ programs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "dlq"
+path = "src/main.rs"
+
+[dependencies]
+dlq-core = { path = "../dlq-core" }

@@ -1,0 +1,44 @@
+// Optimizing a radiation monitoring network (dissertation, Appendix G).
+// Find the sets of control points that do not cover each other, and among
+// them the cheapest. ground builds the sets point by point (numbered by the
+// counter type; ~{..} keeps a point out while a covering one is "not yet"
+// excluded); in_ground lists each set; aggregates sum and compare the costs.
+
+declare
+    point(pnt string, cost int) ext;
+    cover(beg string, end_ string) ext;
+    ground(num counter, old_ int, last_ string, last_1 string);
+    in_ground(num int, old_ int, last_ string, last_1 string);
+    result(num int, point string);
+    output(num int, point string);
+    ground_cost(num int, cost int);
+    optimum_cost(cost int);
+    optimum_output(num int, point string);
+
+facts
+    point('p1', 4); point('p2', 3); point('p3', 5); point('p4', 2); point('p5', 3);
+    // cover is symmetric: neighbouring points measure the same
+    cover('p1', 'p2'); cover('p2', 'p1');
+    cover('p2', 'p3'); cover('p3', 'p2');
+    cover('p3', 'p4'); cover('p4', 'p3');
+    cover('p4', 'p5'); cover('p5', 'p4');
+
+rules
+    ground(CNT, 0, X, X) :- point(X, _), ~{ ground(_, 0, X, X) };
+    ground(CNT, OLD, X, Y) :- ground(OLD, PREV, Y, Z),
+          point(X, _), ne(X, Y), ne(X, Z), ~{ in_ground(PREV, _, X, _) },
+          ~{ cover(V, X), in_ground(PREV, _, V, _) },
+          ~{ cover(X, Y) }, ~{ cover(X, Z) };
+
+    in_ground(N, OLD, X, Y) :- ground(N, OLD, X, Y);
+    in_ground(N, OLD, X, Y) :- ground(N, PREV, _, _), in_ground(PREV, OLD, X, Y);
+
+    result(N, X) :- in_ground(N, OLD, X, _), ~[ in_ground(_, N, _, _) ];
+    output(N, X) :- result(N, X), ~[ result(Alt, _), gt(Alt, N), ~[ result(N, Y), ~[ result(Alt, Y) ] ] ];
+
+    ground_cost(N, sum(Cost)) :- output(N, X), point(X, Cost);
+    optimum_cost(min(Cost)) :- ground_cost(_, Cost);
+    optimum_output(N, X) :- output(N, X), ground_cost(N, Cost), optimum_cost(Cost);
+
+goal
+    ?- optimum_output(N, X);

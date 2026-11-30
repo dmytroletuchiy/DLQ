@@ -1,0 +1,9 @@
+# Windows on ARM without the MSVC build tools: the gnullvm toolchain links with
+# the bundled rust-lld and its self-contained CRT. Applies to that target only.
+[target.aarch64-pc-windows-gnullvm]
+linker = "rust-lld"
+rustflags = ["-C", "linker-flavor=ld.lld", "-C", "link-self-contained=yes"]
+
+[target.x86_64-pc-windows-gnullvm]
+linker = "rust-lld"
+rustflags = ["-C", "linker-flavor=ld.lld", "-C", "link-self-contained=yes"]

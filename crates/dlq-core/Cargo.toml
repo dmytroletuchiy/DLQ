@@ -1,0 +1,8 @@
+[package]
+name = "dlq-core"
+description = "DLQ (Quantified Datalog): parser, analysis and step-wise bottom-up engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]

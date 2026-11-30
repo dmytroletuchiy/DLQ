@@ -1,0 +1,12 @@
+[package]
+name = "dlq-wasm"
+description = "WebAssembly entry points of the DLQ engine for the browser IDE"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+dlq-core = { path = "../dlq-core" }

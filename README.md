@@ -1,0 +1,142 @@
+# DLQ — Quantified Datalog
+
+A deductive-database language from the 2004 dissertation *Methods and means for
+deductive databases organization* (KhNURE), rebuilt as a standalone engine in
+Rust with a browser IDE (WebAssembly).
+
+DLQ extends stratified Datalog with **quantifier expressions (attributives)**:
+
+| Syntax | Reads as | Evaluated against |
+|---|---|---|
+| `[ body ]` | there exists | the complete model of lower strata |
+| `~[ body ]`, `~p(..)` | there does not exist | the complete model of lower strata |
+| `{ body }` | already exists | the partial model: facts of earlier steps |
+| `~{ body }` | does not exist yet | the partial model: facts of earlier steps |
+
+the system type **`counter`**, which numbers each derived fact, **aggregates**
+in rule heads (`count`, `sum`, `min`, `max`, `avg`, grouped by the other head
+columns), **restrictions** (`incorr_db(msg) :- body;`) and a **goal**
+(`goal ?- p(X, 'a');`).
+
+```
+declare
+    node(point string[2]) ext;
+    arc(beg string[2], end_ string[2], len int) ext;
+    path(num counter, old_ int, beg string[2], end_ string[2], len int);
+rules
+    path(CNT, 0, P, P, 0) :- node(P);
+    path(CNT, OLD, A, B, LAX + LXB) :- path(OLD, _, A, X, LAX), arc(X, B, LXB),
+        ~{ path(_, _, A, X, L1), lt(L1, LAX) },
+        ~{ path(_, _, A, B, L2), lt(L2, LAX + LXB) };
+```
+
+See `examples/`: minimal paths (Appendix B), ancestors, the monitoring network
+of Appendix G computed with partial attributives, and the same network stated
+directly and solved by search.
+
+## Layout
+
+```
+crates/dlq-core   lexer, parser, analysis, plans, executors, data adapters, graphs + layout
+crates/dlq-cli    `dlq` command-line runner
+crates/dlq-wasm   C-ABI entry points compiled to WebAssembly for the IDE
+web/              the browser IDE (static; opens from disk)
+examples/         sample programs (also loaded into the IDE)
+tools/            build-web.mjs, wasm-smoke.mjs, make-sqlite-fixture.py
+```
+
+## Build and run
+
+```
+cargo test --workspace
+cargo run -p dlq-cli -- examples/01-minpath.dlq
+cargo run -p dlq-cli -- examples/04-network-search.dlq --search
+cargo run -p dlq-cli -- prog.dlq --data facts/ --export-sql model.sql
+node tools/build-web.mjs        # then open web/index.html
+node tools/wasm-smoke.mjs
+```
+
+Needs Rust (stable) with the `wasm32-unknown-unknown` target, and Node for the
+web build. On Windows on ARM without the MSVC build tools, use the `gnullvm`
+toolchain (`rustup override set stable-aarch64-pc-windows-gnullvm`); the
+`.cargo/config.toml` links it with the bundled `rust-lld`.
+
+## Executor A: computation
+
+- Each strongly connected component of the predicate graph is a stratum. A
+  full attributive and an aggregate are strict dependencies and may not close
+  a cycle; a partial attributive may (that is its purpose).
+- Within a stratum, step *j* evaluates the rules against the facts of steps
+  `< j` and stores what it derives with stamp *j* when the step ends (Jacobi
+  order). This partial model is what `{..}` / `~{..}` read.
+- **Minimality principle**: after a stratum's first step a rule fires only for
+  combinations that are new — an atom reads a fact of the previous step, or a
+  positive `{..}` over the stratum has just become true — so no combination is
+  derived twice. Predicates with a `counter` column keep every derivation.
+- With a goal, only the strata the goal and the restrictions depend on run.
+
+## Executor B: search (`--search`, `--stable`; the IDE's mode selector)
+
+Strata whose result does not depend on the order of derivation run as in
+executor A. In a *choice* stratum — one that reads itself through `~{..}`, or
+through `~[..]` inside a recursive cycle, which search mode accepts — the
+search fires one rule instance at a time and branches on which. A branch ends
+when nothing more applies; it becomes a model if
+
+- every cyclic `~[..]` an instance relied on still holds in the final model
+  ("does not exist", not "not yet"), and with `--stable` every `~{..}` too;
+- the restrictions hold.
+
+For programs without counters these are the answer sets (stable models) of the
+program read with `~` as negation as failure. States and models are compared
+up to counter renumbering. Limits: `--max-states`, `--max-models`.
+
+## Safety notes
+
+The analysis reports the dissertation's safety conditions 7 and 8 as notes: a
+function term in a recursive argument (a cycle through an `f` arc of the
+argument dependency graph, Statement 3) and counter-recursive predicates
+(Theorem 2). Both are sufficient conditions only — the minimal-path program
+violates both and terminates, because its attributives prune the recursion.
+
+## Graphs
+
+The program graphs of the dissertation (chapter 3), built from the compiled
+program, plus the derivations of a model:
+
+| Kind | Shows |
+|---|---|
+| `pdg` | predicate dependencies (Fig. 3.1, the dlqW client): attributives as nodes named `a`/`pa`/`na`/`npa` + rule + Dewey position, `not` on negations, strata as colour groups; a full attributive inside a cycle in red |
+| `goa` | relations and rules (Fig. 3.2), each rule with its plan: `once`, `Δ × k` semi-naive passes, `aggregate` |
+| `gza` | argument dependencies (Fig. 3.6): arcs through function terms marked `f`, bold on a cycle (safety condition 7) |
+| `vars:Rn` | variable dependencies of rule n (Fig. 3.5); a fresh counter is an isolated vertex |
+| `derivation` | which facts derived which (every derived fact records its rule and source facts) |
+
+`dlq prog.dlq --graphs DIR` writes each as `.dot` and `.svg`. The SVG uses our
+own layered layout (`layout.rs`: cycle breaking, layering, dummy nodes,
+barycentre ordering, smooth routing; no dependencies), so the IDE draws the
+graphs offline; the DOT files render with Graphviz (`dot -Tsvg`) when its
+layout is wanted. In the IDE's Graph view, clicking a node goes to its
+definition, clicking a row of a derived relation opens its derivation tree
+("why"), and SVG or DOT can be downloaded.
+
+## External data
+
+`ext` predicates take facts from a `facts` section or from data files:
+
+- **CSV** (`,` `;` or tab), one file per predicate, named after it; an optional
+  header row whose cells are the field names maps columns by name.
+- **SQLite** database files, read directly (a built-in read-only reader of the
+  file format: no database library, works in the browser); tables are matched
+  to predicates by name, columns by name or position.
+
+Results export as an **SQL script** (`CREATE TABLE` + `INSERT`, with a
+`dlq_level` column holding the deriving step) or as **CSV**.
+
+## Not covered
+
+- Uninterpreted function symbols (terms as data); DLQ's function terms are
+  scalar functions and aggregates.
+- Writing into a live database server, and the system commands of the
+  dissertation's DLQ super-language (`create database ... on ...`).
+- `date` arithmetic and declared string lengths are not enforced.
