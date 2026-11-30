@@ -210,6 +210,53 @@ fn sql_export_creates_and_fills_the_derived_tables() {
     assert!(csv.starts_with("num,old_,beg,end_,len\n"));
 }
 
+// ---- parser recovery: one error per mistake ----
+
+fn errors_with_lines(src: &str) -> Vec<(usize, String)> {
+    let o = run(src, &Options { analyze_only: true, ..Options::default() });
+    let lines = dlq_core::diag::LineIndex::new(src);
+    o.diagnostics.iter().filter(|d| d.severity == Severity::Error).map(|d| (lines.line_col(d.span.start).0, d.message.clone())).collect()
+}
+
+#[test]
+fn an_unfinished_declaration_does_not_swallow_the_next_section() {
+    let src = "declare\n  node(p string) ext;\n  trip(id \nfacts\n  node('a'); node('b');\nrules\n";
+    let errs = errors_with_lines(src);
+    assert_eq!(errs.len(), 1, "{errs:?}");
+    assert_eq!(errs[0].0, 3, "reported on the unfinished line: {errs:?}");
+    assert!(errs[0].1.contains("field 'id' has no type") && errs[0].1.contains("'facts' section"), "{errs:?}");
+    // the facts after it are parsed as facts
+    let mut diags = Vec::new();
+    let prog = dlq_core::parser::parse(&dlq_core::lexer::lex(src, &mut diags), &mut diags);
+    assert_eq!(prog.facts.len(), 2);
+}
+
+#[test]
+fn a_missing_semicolon_does_not_swallow_the_next_declaration() {
+    let src = "declare\n  a(x int) ext\n  b(y int) ext;\nfacts\n  a(1); b(2);\n";
+    let errs = errors_with_lines(src);
+    assert_eq!(errs.len(), 1, "b must stay declared: {errs:?}");
+    assert_eq!(errs[0].0, 2, "{errs:?}");
+    assert!(errs[0].1.contains("expected ';' at the end of this line"), "{errs:?}");
+}
+
+#[test]
+fn a_continuation_line_is_not_taken_for_a_new_rule() {
+    // the mistake is on line 4; line 5 continues the same rule after a comma
+    let src = "declare q(x int) ext; r(x int) ext; s(x int) ext; p(x int); t(x int);\nfacts q(1);\nrules\n  p(X) :- q(X) r(X),\n     s(X);\n  t(Y) :- q(Y);\n";
+    let errs = errors_with_lines(src);
+    assert_eq!(errs.len(), 1, "{errs:?}");
+    assert_eq!(errs[0].0, 4);
+}
+
+#[test]
+fn an_unfinished_rule_before_a_section_is_one_error() {
+    let src = "declare q(x int) ext; p(x int);\nrules\n  p(X) :- q(\nrestrictions\n  :- p(1);\n";
+    let errs = errors_with_lines(src);
+    assert_eq!(errs.len(), 1, "{errs:?}");
+    assert!(errs[0].1.contains("'restrictions' section"), "{errs:?}");
+}
+
 // ---- outline (the IDE's Data tab) ----
 
 #[test]

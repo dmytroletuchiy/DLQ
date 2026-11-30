@@ -33,6 +33,8 @@ pub enum Tok {
 pub struct Token {
     pub tok: Tok,
     pub span: Span,
+    /// The first token on its line (for error recovery and messages).
+    pub line_start: bool,
 }
 
 pub fn describe(tok: &Tok) -> String {
@@ -68,9 +70,11 @@ pub fn lex(src: &str, diags: &mut Vec<Diagnostic>) -> Vec<Token> {
     let ch = |i: usize| chars.get(i).map(|p| p.1);
     let mut out = Vec::new();
     let mut i = 0;
+    let mut new_line = true;
     while i < n {
         let (pos, c) = chars[i];
         if c.is_whitespace() || c == '\u{feff}' {
+            new_line |= c == '\n';
             i += 1;
             continue;
         }
@@ -91,6 +95,7 @@ pub fn lex(src: &str, diags: &mut Vec<Diagnostic>) -> Vec<Token> {
                     i += 2;
                     break;
                 }
+                new_line |= chars[i].1 == '\n';
                 i += 1;
             }
             continue;
@@ -193,8 +198,9 @@ pub fn lex(src: &str, diags: &mut Vec<Diagnostic>) -> Vec<Token> {
                 }
             }
         };
-        out.push(Token { tok, span: Span::new(pos, at(i)) });
+        out.push(Token { tok, span: Span::new(pos, at(i)), line_start: new_line });
+        new_line = false;
     }
-    out.push(Token { tok: Tok::Eof, span: Span::new(src.len(), src.len()) });
+    out.push(Token { tok: Tok::Eof, span: Span::new(src.len(), src.len()), line_start: true });
     out
 }

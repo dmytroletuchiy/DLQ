@@ -91,8 +91,11 @@ impl Parser<'_> {
         }
     }
 
+    /// Reports an error at the current token -- or, when that token starts a
+    /// new line, at the end of the line before it, where something is missing.
     fn err<T>(&mut self, msg: impl Into<String>) -> PResult<T> {
-        let span = self.span();
+        let tok = &self.toks[self.pos];
+        let span = if tok.line_start && self.pos > 0 { self.prev_span() } else { tok.span };
         self.diags.push(Diagnostic::error(span, msg));
         Err(())
     }
@@ -100,10 +103,57 @@ impl Parser<'_> {
     fn expect(&mut self, t: &Tok, what: &str) -> PResult<Span> {
         if self.peek() == t {
             self.pos += 1;
-            Ok(self.prev_span())
-        } else {
-            let msg = format!("expected {what}, found {}", describe(self.peek()));
-            self.err(msg)
+            return Ok(self.prev_span());
+        }
+        let msg = match self.section_keyword_name() {
+            Some(kw) => format!("expected {what}, found the '{kw}' section: the item before it is unfinished"),
+            None if self.at_item_start() => format!("expected {what} at the end of this line"),
+            None => format!("expected {what}, found {}", describe(self.peek())),
+        };
+        self.err(msg)
+    }
+
+    /// The `;` that ends an item. When it is missing but the item is complete
+    /// -- the next token starts a new item or section, or the text ends -- the
+    /// error is reported and the item is kept.
+    fn end_of_item(&mut self) -> PResult<Span> {
+        if self.eat(&Tok::Semi) {
+            return Ok(self.prev_span());
+        }
+        if self.at_eof() || self.section_keyword().is_some() || self.at_item_start() {
+            let span = self.prev_span();
+            self.diags.push(Diagnostic::error(span, "expected ';' at the end of this line"));
+            return Ok(span);
+        }
+        self.expect(&Tok::Semi, "';'")
+    }
+
+    fn section_keyword_name(&self) -> Option<String> {
+        self.section_keyword().map(|_| match self.peek() {
+            Tok::Ident(s) => s.to_ascii_lowercase(),
+            _ => String::new(),
+        })
+    }
+
+    /// A token that starts a new item: first on its line, not continuing a
+    /// list or a body (the token before it is no comma, `:-`, `~` or opening
+    /// bracket), and shaped like a declaration, rule, fact, restriction or goal.
+    fn at_item_start(&self) -> bool {
+        let t = &self.toks[self.pos];
+        if !t.line_start || self.pos == 0 {
+            return false;
+        }
+        let continues = matches!(
+            self.toks[self.pos - 1].tok,
+            Tok::Comma | Tok::ColonDash | Tok::Tilde | Tok::LBrack | Tok::LBrace | Tok::LParen | Tok::Plus | Tok::Minus | Tok::Star | Tok::Slash | Tok::Caret
+        );
+        if continues {
+            return false;
+        }
+        match t.tok {
+            Tok::Ident(_) => matches!(self.peek_at(1), Tok::LParen),
+            Tok::ColonDash | Tok::Question => true,
+            _ => false,
         }
     }
 
@@ -136,17 +186,14 @@ impl Parser<'_> {
         }
     }
 
-    /// Skips to just after the next `;`, or to a section keyword.
+    /// Skips the rest of a broken item: to just after the next `;`, or to a
+    /// section keyword or the start of the next item, whichever comes first.
     fn recover(&mut self, start: usize) {
         if self.pos == start && !self.at_eof() {
             self.pos += 1;
         }
-        self.skip_item();
-    }
-
-    fn skip_item(&mut self) {
         while !self.at_eof() {
-            if self.section_keyword().is_some() {
+            if self.section_keyword().is_some() || self.at_item_start() {
                 return;
             }
             let semi = matches!(self.peek(), Tok::Semi);
@@ -181,7 +228,7 @@ impl Parser<'_> {
                 self.pos += 1;
             }
         }
-        let end = self.expect(&Tok::Semi, "';'")?;
+        let end = self.end_of_item()?;
         Ok(PredDecl { name, fields, ext, span: start.join(end) })
     }
 
@@ -195,8 +242,14 @@ impl Parser<'_> {
             _ => return self.err("expected a field name"),
         };
         let type_span = self.span();
+        if let Some(kw) = self.section_keyword_name() {
+            return self.err(format!("field '{name}' has no type (counter, int, real, date or string): the declaration is unfinished before the '{kw}' section"));
+        }
+        if self.at_item_start() {
+            return self.err(format!("field '{name}' has no type (counter, int, real, date or string), and the declaration ends here"));
+        }
         let Tok::Ident(tname) = self.peek().clone() else {
-            return self.err("expected a type: counter, int, real, date or string");
+            return self.err(format!("expected a type for field '{name}': counter, int, real, date or string"));
         };
         self.pos += 1;
         let ty = match tname.to_ascii_lowercase().as_str() {
@@ -233,7 +286,7 @@ impl Parser<'_> {
     /// A fact and its whole item (the `;` included).
     fn fact(&mut self) -> PResult<(Atom, Span)> {
         let a = self.atom()?;
-        let end = self.expect(&Tok::Semi, "';'")?;
+        let end = self.end_of_item()?;
         let span = a.span.join(end);
         Ok((a, span))
     }
@@ -244,7 +297,7 @@ impl Parser<'_> {
             self.expect(&Tok::Minus, "'-' of '?-'")?;
         }
         let a = self.atom()?;
-        self.expect(&Tok::Semi, "';'")?;
+        self.end_of_item()?;
         Ok(a)
     }
 
@@ -257,7 +310,7 @@ impl Parser<'_> {
         }
         self.expect(&Tok::ColonDash, "':-' or ';'")?;
         let body = self.body()?;
-        let end = self.expect(&Tok::Semi, "';'")?;
+        let end = self.end_of_item()?;
         prog.rules.push(Rule { span: head.span.join(end), head, body });
         Ok(())
     }
@@ -277,7 +330,7 @@ impl Parser<'_> {
             a.args.into_iter().next()
         };
         let body = self.body()?;
-        let end = self.expect(&Tok::Semi, "';'")?;
+        let end = self.end_of_item()?;
         Ok(Restriction { message, body, span: start.join(end) })
     }
 
@@ -392,6 +445,9 @@ impl Parser<'_> {
     }
 
     fn primary(&mut self) -> PResult<Expr> {
+        if let Some(kw) = self.section_keyword_name() {
+            return self.err(format!("expected a term, found the '{kw}' section: the item before it is unfinished"));
+        }
         let span = self.span();
         let tok = self.peek().clone();
         match tok {
