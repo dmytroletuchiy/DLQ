@@ -1,0 +1,44 @@
+// Which courses can each student take next? A course is open to a student
+// who has not passed it yet when "there is no prerequisite the student has
+// not passed" - a "for every" written as a quantifier inside a quantifier.
+// blocked lists what stands in the way of the courses that are not open,
+// and the restriction rejects a curriculum whose prerequisites go in a circle.
+
+declare
+    student(name string) ext;
+    course(code string, title string) ext;
+    requires(course string, prereq string) ext;
+    passed(student string, course string) ext;
+    open(student string, course string);
+    blocked(student string, course string, missing string);
+    depends(course string, prereq string);
+    chain(course string, depth int);
+    depth(course string, longest int);
+
+facts
+    student('ann'); student('bob'); student('cid');
+    course('m1', 'Calculus I');        course('m2', 'Calculus II');
+    course('la', 'Linear algebra');    course('pr', 'Probability');
+    course('ml', 'Machine learning');  course('db', 'Databases');
+    course('lg', 'Logic');             course('dd', 'Deductive databases');
+    requires('m2', 'm1');  requires('pr', 'm2');
+    requires('ml', 'pr');  requires('ml', 'la');
+    requires('dd', 'db');  requires('dd', 'lg');
+    passed('ann', 'm1'); passed('ann', 'm2'); passed('ann', 'la'); passed('ann', 'db');
+    passed('bob', 'm1'); passed('bob', 'lg'); passed('bob', 'db');
+
+rules
+    open(S, C) :- student(S), course(C, _), ~passed(S, C),
+        ~[ requires(C, P), ~[ passed(S, P) ] ];
+    blocked(S, C, P) :- student(S), requires(C, P), ~passed(S, C), ~passed(S, P);
+
+    depends(C, P) :- requires(C, P);
+    depends(C, Q) :- depends(C, P), requires(P, Q);
+
+    // the longest chain of prerequisites under each course
+    chain(C, 0) :- course(C, _), ~[ requires(C, _) ];
+    chain(C, D + 1) :- requires(C, P), chain(P, D);
+    depth(C, max(D)) :- chain(C, D);
+
+restrictions
+    incorr_db(concat(C, ' depends on itself')) :- depends(C, C);

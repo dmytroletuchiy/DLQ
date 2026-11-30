@@ -1,0 +1,36 @@
+// mode: search
+// Colour a map so that no two neighbouring regions share a colour. A region
+// takes a colour when it has no other colour and no neighbour has that one;
+// colour depends on its own negation, so step-wise evaluation rejects the
+// program, and model search tries every order of colouring the regions.
+// Some orders end in a dead end - a region whose neighbours already use all
+// three colours; the restriction rejects those outcomes, so each model left
+// is a colouring of the whole map.
+
+declare
+    region(name string) ext;
+    border(a string, b string) ext;
+    palette(colour string) ext;
+    next_to(a string, b string);
+    colour(region string, colour string);
+    uncoloured(region string);
+
+facts
+    region('north'); region('west'); region('centre'); region('east'); region('south');
+    palette('red'); palette('green'); palette('blue');
+    border('north', 'west'); border('north', 'centre'); border('north', 'east');
+    border('west', 'centre'); border('centre', 'east');
+    border('west', 'south'); border('centre', 'south'); border('east', 'south');
+
+rules
+    next_to(A, B) :- border(A, B);
+    next_to(A, B) :- border(B, A);
+
+    colour(R, C) :- region(R), palette(C),
+        ~[ colour(R, C2), ne(C2, C) ],
+        ~[ next_to(R, N), colour(N, C) ];
+
+    uncoloured(R) :- region(R), ~[ colour(R, _) ];
+
+restrictions
+    incorr_db(concat(R, ' is left without a colour')) :- uncoloured(R);

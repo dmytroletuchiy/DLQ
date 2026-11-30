@@ -1,0 +1,32 @@
+// Strongly connected components of a directed graph (towns and one-way
+// roads): two towns belong together when each can be reached from the other.
+// Each component is named after its alphabetically first town, found with a
+// full attributive: "no town of the component comes before it".
+
+declare
+    road(from_ string, to_ string) ext;
+    town(name string);
+    reach(from_ string, to_ string);
+    together(a string, b string);
+    component(town string, leader string);
+    size(leader string, towns int);
+    dead_end(town string);
+
+facts
+    road('ashby', 'brook'); road('brook', 'colt'); road('colt', 'ashby');
+    road('colt', 'dune');   road('dune', 'elm');   road('elm', 'fern');
+    road('fern', 'dune');   road('fern', 'glen');  road('hale', 'glen');
+
+rules
+    town(X) :- road(X, _);
+    town(X) :- road(_, X);
+
+    reach(X, Y) :- road(X, Y);
+    reach(X, Z) :- reach(X, Y), road(Y, Z);
+
+    together(X, X) :- town(X);
+    together(X, Y) :- reach(X, Y), reach(Y, X);
+
+    component(X, L) :- together(X, L), ~[ together(X, Y), lt(Y, L) ];
+    size(L, count()) :- component(_, L);
+    dead_end(X) :- town(X), ~[ road(X, _) ];

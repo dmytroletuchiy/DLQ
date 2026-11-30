@@ -1,0 +1,42 @@
+// Bill of materials: how many of each basic part an assembly needs, and what
+// it costs. uses multiplies the quantities down the assembly tree; the counter
+// numbers every way a part is reached, so a part reached twice with the same
+// quantity is counted twice (a set of plain facts would merge the two), and
+// sum adds them up.
+
+declare
+    component(assembly string, part string, qty int) ext;
+    price(part string, cost real) ext;
+    uses(num counter, assembly string, part string, qty int);
+    basic(part string);
+    total(assembly string, part string, qty int);
+    line(assembly string, part string, amount real);
+    assembly_cost(assembly string, amount real, parts int);
+
+facts
+    component('bike', 'frame', 1);   component('bike', 'wheel', 2);
+    component('bike', 'brake', 2);   component('bike', 'handlebar', 1);
+    component('frame', 'tube', 3);   component('frame', 'bolt', 4);
+    component('wheel', 'rim', 1);    component('wheel', 'spoke', 32);
+    component('wheel', 'tyre', 1);   component('wheel', 'hub', 1);
+    component('hub', 'bearing', 2);  component('hub', 'axle', 1);
+    component('brake', 'pad', 2);    component('brake', 'cable', 1);
+    component('brake', 'bolt', 2);   component('handlebar', 'grip', 2);
+    component('handlebar', 'tube', 1);
+
+    price('tube', 12.5);  price('bolt', 0.2);  price('rim', 18.0);
+    price('spoke', 0.3);  price('tyre', 15.0); price('bearing', 4.0);
+    price('axle', 6.0);   price('pad', 3.5);   price('cable', 2.0);
+    price('grip', 4.5);
+
+rules
+    uses(CNT, A, P, Q) :- component(A, P, Q);
+    uses(CNT, A, P, Q * Q2) :- uses(_, A, B, Q), component(B, P, Q2);
+
+    basic(P) :- price(P, _);
+    total(A, P, sum(Q)) :- uses(_, A, P, Q), basic(P);
+    line(A, P, Q * C) :- total(A, P, Q), price(P, C);
+    assembly_cost(A, sum(M), count()) :- line(A, _, M);
+
+restrictions
+    incorr_db(concat(P, ' has no price')) :- component(_, P, _), ~component(P, _, _), ~price(P, _);

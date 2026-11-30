@@ -32,7 +32,10 @@ rules
 
 See `examples/`: minimal paths (Appendix B), ancestors, the monitoring network
 of Appendix G computed with partial attributives, and the same network stated
-directly and solved by search.
+directly and solved by search; collaboration distances (a breadth-first search
+by "not reached yet"), course prerequisites ("every prerequisite passed"), a
+bill of materials, an organisation chart with aggregates, strongly connected
+components, and, by model search, map colouring and task assignment.
 
 ## Authors
 

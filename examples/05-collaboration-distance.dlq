@@ -1,0 +1,32 @@
+// Collaboration distance (an "Erdos number"): how many co-authorships
+// separate each author from Erdos. ~{ .. } reads "not reached yet": an author
+// gets a distance at the first step that reaches them, so the steps of the
+// evaluation are the rings of a breadth-first search and every author keeps
+// only the shortest distance. Without it the distances would grow round
+// every cycle of the graph for ever.
+
+declare
+    coauthor(a string, b string) ext;
+    start(author string) ext;
+    knows(a string, b string);
+    dist(author string, d int);
+    ring(d int, authors int);
+    unreachable(author string);
+
+facts
+    start('erdos');
+    coauthor('erdos', 'graham');  coauthor('erdos', 'renyi');  coauthor('erdos', 'turan');
+    coauthor('graham', 'chung');  coauthor('chung', 'knuth');  coauthor('renyi', 'katona');
+    coauthor('knuth', 'yao');     coauthor('turan', 'sos');    coauthor('sos', 'lovasz');
+    coauthor('lovasz', 'chung');  coauthor('katona', 'sos');
+    coauthor('hopper', 'aiken');
+
+rules
+    knows(X, Y) :- coauthor(X, Y);
+    knows(X, Y) :- coauthor(Y, X);
+
+    dist(X, 0) :- start(X);
+    dist(Y, D + 1) :- dist(X, D), knows(X, Y), ~{ dist(Y, _) };
+
+    ring(D, count()) :- dist(_, D);
+    unreachable(X) :- knows(X, _), ~[ dist(X, _) ];

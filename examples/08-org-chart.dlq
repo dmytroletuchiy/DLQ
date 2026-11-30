@@ -1,0 +1,43 @@
+// An organisation chart: everyone's chain of command, the size of each
+// manager's whole team, salaries per department, and the people who earn
+// more than their own manager. Aggregates group by the other columns of the
+// head: avg and max per department, count per manager.
+
+declare
+    employee(name string, dept string, salary int) ext;
+    manages(boss string, report string) ext;
+    above(boss string, person string, levels int);
+    team_size(boss string, people int);
+    dept_pay(dept string, staff int, average real, highest int);
+    top_earner(dept string, name string);
+    out_earns(name string, boss string, by_ int);
+    ceo(name string);
+    report_line(name string, line string);
+
+facts
+    employee('olga', 'board', 9000);
+    employee('ivan', 'engineering', 7000);  employee('maria', 'sales', 6500);
+    employee('petro', 'engineering', 5200); employee('nina', 'engineering', 7300);
+    employee('taras', 'engineering', 4100); employee('lesia', 'sales', 3900);
+    employee('yurii', 'sales', 6900);       employee('oksana', 'engineering', 4800);
+    manages('olga', 'ivan');   manages('olga', 'maria');
+    manages('ivan', 'petro');  manages('ivan', 'nina');
+    manages('petro', 'taras'); manages('petro', 'oksana');
+    manages('maria', 'lesia'); manages('maria', 'yurii');
+
+rules
+    above(B, P, 1) :- manages(B, P);
+    above(B, P, L + 1) :- manages(B, M), above(M, P, L);
+
+    team_size(B, count()) :- above(B, _, _);
+    dept_pay(D, count(), avg(real(S)), max(S)) :- employee(_, D, S);
+    top_earner(D, N) :- employee(N, D, S), ~[ employee(_, D, S2), gt(S2, S) ];
+    out_earns(P, B, S - SB) :- manages(B, P), employee(P, _, S), employee(B, _, SB), gt(S, SB);
+
+    ceo(N) :- employee(N, _, _), ~[ manages(_, N) ];
+    report_line(N, N) :- ceo(N);
+    report_line(P, concat(L, ' > ', P)) :- report_line(B, L), manages(B, P);
+
+restrictions
+    incorr_db(concat(P, ' has two managers')) :- manages(B1, P), manages(B2, P), ne(B1, B2);
+    incorr_db(concat(P, ' manages themselves, directly or not')) :- above(P, P, _);
