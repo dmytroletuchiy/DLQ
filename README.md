@@ -50,7 +50,7 @@ crates/dlq-cli    `dlq` command-line runner
 crates/dlq-wasm   C-ABI entry points compiled to WebAssembly for the IDE
 web/              the browser IDE (static; opens from disk)
 examples/         sample programs (also loaded into the IDE)
-tools/            build-web.mjs, wasm-smoke.mjs, make-sqlite-fixture.py
+tools/            build-web.mjs, wasm-smoke.mjs, publish-site.mjs, make-icons.py, make-sqlite-fixture.py
 ```
 
 ## Build and run

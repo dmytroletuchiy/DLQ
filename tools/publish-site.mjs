@@ -42,6 +42,11 @@ mkdirSync(join(checkout, 'ide'));
 for (const f of ['index.html', 'ide.css', 'ide.js', 'dlq-wasm.js', 'examples.js']) {
   cpSync(join(root, 'web', f), join(checkout, 'ide', f));
 }
+// The icons (tools/make-icons.py) serve both the home page and the IDE.
+for (const f of ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png']) {
+  cpSync(join(root, 'web', f), join(checkout, f));
+  cpSync(join(root, 'web', f), join(checkout, 'ide', f));
+}
 writeFileSync(join(checkout, 'CNAME'), `${DOMAIN}\n`);
 writeFileSync(join(checkout, '.nojekyll'), '');
 writeFileSync(
