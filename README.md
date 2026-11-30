@@ -34,6 +34,14 @@ See `examples/`: minimal paths (Appendix B), ancestors, the monitoring network
 of Appendix G computed with partial attributives, and the same network stated
 directly and solved by search.
 
+## Authors
+
+- **Prof. N. N. Buslik** (Mykola Mykolaiovych Buslik), Doctor of Technical
+  Sciences, Department of Artificial Intelligence, Kharkiv National University
+  of Radioelectronics — scientific supervisor of the DLQ dissertation and
+  co-author of its publications. In memoriam.
+- **Dmytro Letuchiy** — author of the dissertation and of this implementation.
+
 ## Layout
 
 ```
