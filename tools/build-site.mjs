@@ -88,6 +88,10 @@ function languageParts(page, lang) {
     var KEY = 'dlq.lang', langs = ${JSON.stringify(LANGS)}, names = ${JSON.stringify(NAMES)}, here = ${JSON.stringify(lang)}, path = ${JSON.stringify(path)};
     function keep(l) { try { localStorage.setItem(KEY, l); } catch (e) { /* storage unavailable */ } }
     document.querySelectorAll('.langs a').forEach(function (a) { a.addEventListener('click', function () { keep(a.dataset.l); }); });
+    // the menu closes on a click outside it, and on Esc
+    var menu = document.querySelector('.langs');
+    document.addEventListener('click', function (e) { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
     if (here !== 'en') { keep(here); return; }
     var kept; try { kept = localStorage.getItem(KEY); } catch (e) { kept = null; }
     if (kept) return;
