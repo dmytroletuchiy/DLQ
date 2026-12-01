@@ -190,6 +190,17 @@ body.resizing { cursor: col-resize; user-select: none; }
 .menu button:hover, .menu button:focus-visible { background: var(--row-alt); outline: none; }
 .menu button:disabled { color: var(--muted); cursor: default; background: none; }
 
+/* Help: the keys and the guide */
+.help-btn { width: 30px; padding-left: 0; padding-right: 0; font-weight: 700; }
+.menu.help { min-width: 330px; padding: 10px 12px; gap: 8px; font-size: 13px; }
+.menu.help p { margin: 0; color: var(--muted); }
+.help-keys { border-collapse: collapse; }
+.help-keys td { padding: 3px 10px 3px 0; vertical-align: top; font-family: inherit; border: 0; }
+.help-keys tr { background: none; }
+.help-keys td:first-child { white-space: nowrap; }
+.menu.help kbd { font: 11px var(--mono); padding: 0 4px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--bg); }
+.help-guide { font-weight: 600; color: var(--accent); }
+
 /* Result table toolbar and tab groups */
 .table-bar { display: flex; align-items: center; gap: 6px; padding: 6px 16px; border-bottom: 1px solid var(--line); }
 .table-bar[hidden] { display: none; }
@@ -549,7 +560,7 @@ tbody tr:nth-child(even) { background: var(--row-alt); }
       "brand examples mode"
       "limit limit run"
       "data data export"
-      "status status gh";
+      "status help gh";
     gap: 8px;
     padding: 8px 12px;
   }
@@ -565,6 +576,7 @@ tbody tr:nth-child(even) { background: var(--row-alt); }
   .menu-wrap { grid-area: export; justify-self: end; }
   .status { grid-area: status; font-size: 12px; }
   .bar .gh { grid-area: gh; justify-self: end; }
+  .help-wrap { grid-area: help; justify-self: end; }
   .bar select, .bar input, .bar button { padding: 6px 8px; }
 
   .split { display: block; }

@@ -47,9 +47,9 @@ for (const f of ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png']) {
 // GitHub Pages lets browsers keep a file for ten minutes: each script and
 // stylesheet is linked with a fingerprint of its content, so that a page
 // fetches the new version of a changed file at once.
-for (const page of [join(out, 'index.html'), join(out, 'ide', 'index.html')]) {
+for (const page of [join(out, 'index.html'), join(out, 'ide', 'index.html'), join(out, 'guide', 'index.html')]) {
   const dir = dirname(page);
-  const html = readFileSync(page, 'utf8').replace(/(src|href)="([\w.-]+\.(?:js|css))"/g, (all, attr, file) => {
+  const html = readFileSync(page, 'utf8').replace(/(src|href)="((?:\.\.\/)?[\w.-]+\.(?:js|css))"/g, (all, attr, file) => {
     const hash = createHash('sha256').update(readFileSync(join(dir, file))).digest('hex').slice(0, 10);
     return `${attr}="${file}?v=${hash}"`;
   });

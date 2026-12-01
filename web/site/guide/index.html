@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-t>The DLQ IDE — a guide</title>
+<meta name="description" data-t-content content="How to use the DLQ IDE: write and run Datalog programs in the browser, debug them step by step, read derivations and graphs, play results as pictures, and load and export data.">
+<link rel="canonical" href="https://dlq-lang.org/guide/">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body class="guide">
+<header class="top">
+  <a class="brand" href="../"><img src="../favicon.svg" alt="" width="28" height="28">DLQ</a>
+  <nav>
+    <a href="#write" data-t>Write</a>
+    <a href="#run" data-t>Run</a>
+    <a href="#debug" data-t>Debug</a>
+    <a href="#graphs" data-t>Graphs</a>
+    <a href="#pictures" data-t>Pictures</a>
+    <a href="#data" data-t>Data</a>
+    <a href="#keys" data-t>Keys</a>
+  </nav>
+  <a class="button" href="../ide/" data-t>Open the IDE</a>
+</header>
+
+<main>
+  <section class="intro">
+    <h1 data-t>The DLQ IDE</h1>
+    <p class="lead" data-t>Write a DLQ program on the left, see its model on the right. The IDE runs the
+      engine in your browser: nothing is sent anywhere, and it works offline once loaded.</p>
+    <figure class="shot"><a href="../ide/?example=minpath&amp;tab=minpath"><img src="img/ide.png" alt="" width="1280" height="760"></a>
+      <figcaption data-t>The minimal paths example: the program on the left, the relation <code>minpath</code> on the right.</figcaption></figure>
+    <p data-t>Every screenshot here is a link that opens the IDE in the same state, so you can try each
+      thing as you read.</p>
+  </section>
+
+  <section id="write">
+    <h2 data-t>Write</h2>
+    <ul class="points">
+      <li data-t><strong>Examples.</strong> The list at the top loads one of the examples: minimal paths,
+        the Towers of Hanoi, map colouring, examples from the DLV manual and more. Your own program is
+        kept in the browser and comes back the next time you open the IDE.</li>
+      <li data-t><strong>Errors as you type.</strong> The program is checked while you write: an error is
+        underlined, and a list below the editor says what is wrong. Click a line of the list to go to it.
+        Notes say what the engine noticed, for example that a recursion through a counter may not end.</li>
+      <li data-t><strong>Completion.</strong> Suggestions appear as you type: your predicates, the
+        built-in comparisons (<code>lt</code>, <code>ne</code> …), functions and aggregates, types and
+        section names, each with a short explanation. <kbd>Ctrl</kbd>+<kbd>Space</kbd> asks for them,
+        <kbd>Enter</kbd> or <kbd>Tab</kbd> takes one.</li>
+      <li data-t><strong>A line for the mode.</strong> A program can say how it is to be run with a comment
+        at its top, <code>// mode: search</code>; loading it sets the mode.</li>
+    </ul>
+  </section>
+
+  <section id="run">
+    <h2 data-t>Run</h2>
+    <p data-t><strong>Run</strong> (<kbd>Ctrl</kbd>+<kbd>Enter</kbd>) evaluates the program in the mode
+      chosen next to it:</p>
+    <table class="ref">
+      <tbody>
+        <tr><th data-t>Compute</th><td data-t>Step-wise evaluation, as the dissertation defines it: one model, stratum by
+          stratum, each step adding what the rules derive from the facts before it.</td></tr>
+        <tr><th data-t>Search</th><td data-t>Model search: every order of deriving facts. It runs programs that negate
+          themselves inside a recursion, which Compute must reject, and finds all their models. Weak
+          constraints keep only the cheapest.</td></tr>
+        <tr><th data-t>Search (stable)</th><td data-t>The same, keeping only the outcomes where every <code>~{ … }</code>
+          still holds at the end: the stable models (answer sets).</td></tr>
+      </tbody>
+    </table>
+    <p data-t><strong>max steps</strong> stops an evaluation that does not end, such as a counter that keeps
+      numbering new facts. The line above the result says how many steps and facts there were, and the
+      strata in the order they were evaluated.</p>
+    <h3 data-t>Read the result</h3>
+    <ul class="points">
+      <li data-t><strong>Tables.</strong> One tab per relation: the derived ones, then the given (<code>ext</code>)
+        ones, and the answers of a <code>goal</code> first. The <em>step</em> column says when each fact
+        was derived. <em>Copy</em> puts the table on the clipboard for a spreadsheet; <em>CSV</em> saves it.</li>
+      <li data-t><strong>Why?</strong> Click a row to see how the fact was derived: a tree of the facts and
+        rules it came from, down to the given facts. Click a fact in the tree to explain that one.</li>
+      <li data-t><strong>Models.</strong> A search shows a button for each model it found, with its cost when
+        there are weak constraints; restrictions that a computed model breaks are listed in red.</li>
+    </ul>
+    <figure class="shot"><a href="../ide/?example=minpath&amp;why=minpath:7"><img src="img/why.png" alt="" width="1280" height="760" loading="lazy"></a>
+      <figcaption data-t>Why is the path from c to b of length 4 a minimal path? Rule R3 made it from a path, which R2
+        made from a shorter path and an arc.</figcaption></figure>
+  </section>
+
+  <section id="debug">
+    <h2 data-t>Debug: step by step</h2>
+    <p data-t><strong>Debug</strong> runs the program and replays it one step of the evaluation at a time,
+      as a debugger steps through code. Step 0 is the given facts; each step after it applies the rules
+      to the facts derived before, and a stratum ends with a step that derives nothing new.</p>
+    <figure class="shot"><a href="../ide/?example=minpath&amp;debug=3"><img src="img/debug.png" alt="" width="1280" height="760" loading="lazy"></a>
+      <figcaption data-t>Step 3 of minimal paths: rule R2 fired and added six paths. The tables show the model as it was
+        after the step, the new rows shaded.</figcaption></figure>
+    <ul class="points">
+      <li data-t><strong>In the program</strong> the rules that fired are banded, with ▶ at their line numbers.
+        Below the editor, the step says what it added, and lists the new facts; click one to see its
+        derivation.</li>
+      <li data-t><strong>In the result</strong> the tables hold only the facts derived so far. The table
+        follows the step: it opens the relation the step added to, and every tab that grew shows
+        <span class="badge-new">+N</span>. Click a tab to stay on it; tick <em>Follow</em> to follow again.</li>
+      <li data-t><strong>Moving:</strong> ▶ <em>Step</em> (<kbd>F10</kbd>) and ◀ go one step on and back, the
+        slider anywhere, <em>Play</em> plays the steps, <em>Continue</em> (<kbd>F8</kbd>) runs to the next
+        breakpoint, ✕ (<kbd>Esc</kbd>) ends.</li>
+      <li data-t><strong>Breakpoints:</strong> click a rule's line number (or press <kbd>F9</kbd> on it) to set
+        one, marked with a red dot. <em>Continue</em> and <em>Play</em> stop at the next step where that
+        rule derives something.</li>
+    </ul>
+    <p class="note" data-t>Debug replays Compute. A program only Search can run shows its search in the
+      <a href="#pictures">picture</a> instead, as a film.</p>
+  </section>
+
+  <section id="graphs">
+    <h2 data-t>Graphs</h2>
+    <p data-t>The <em>Graph</em> tab draws the program as the dissertation's chapter 3 does. Hover over a
+      node for its definition; click it to go to it in the program: its line is banded, its name in bold,
+      and every other place it is mentioned shaded. Click the node again to go on to the next mention.
+      <em>SVG</em> and <em>DOT</em> save the graph.</p>
+    <table class="ref">
+      <tbody>
+        <tr><th data-t>Predicate dependencies</th><td data-t>Which predicate is derived from which (Fig. 3.1): attributives
+          as nodes of their own, <em>not</em> on negations, strata as colour groups, the number of facts under
+          each predicate; a full attributive inside a cycle in red.</td></tr>
+        <tr><th data-t>Relations and rules</th><td data-t>Each rule between the relations it reads and the one it derives (Fig. 3.2),
+          with how the engine evaluates it: once, in semi-naive passes, or as an aggregate.</td></tr>
+        <tr><th data-t>Argument dependencies</th><td data-t>How argument positions pass values to each other (Fig. 3.6): arcs
+          through function terms marked <em>f</em>, bold on a cycle, which safety condition 7 forbids.</td></tr>
+        <tr><th data-t>Variable dependencies</th><td data-t>For one rule, which of its variables depend on which (Fig. 3.5); a new
+          counter is a vertex of its own.</td></tr>
+        <tr><th data-t>Why …</th><td data-t>The derivation of a fact, after you ask <em>Why?</em> for it.</td></tr>
+      </tbody>
+    </table>
+    <figure class="shot"><a href="../ide/?example=ancestors&amp;graph=pdg&amp;node=ancestor"><img src="img/graph.png" alt="" width="1280" height="760" loading="lazy"></a>
+      <figcaption data-t>The node <code>ancestor</code>, clicked: its declaration banded, its six mentions shaded.</figcaption></figure>
+  </section>
+
+  <section id="pictures">
+    <h2 data-t>Pictures</h2>
+    <p data-t>A program can ask for its result to be drawn as the problem looks: the rings of the Towers
+      of Hanoi moving, a map being coloured, shortest paths being found. It does so with a comment line
+      at its top, a kind of picture followed by the relations it reads:</p>
+<pre class="code"><span class="c">// picture: towers plan start stick</span></pre>
+    <figure class="shot"><a href="../ide/?example=towers-of-hanoi&amp;view=picture&amp;frame=7"><img src="img/picture.png" alt="" width="1280" height="760" loading="lazy"></a>
+      <figcaption data-t>The Towers of Hanoi, move 7 of 15.</figcaption></figure>
+    <p data-t>The <em>Picture</em> tab plays it (<kbd>Space</kbd>), steps through it frame by frame, and
+      <em>Video</em> records it as a video file. For a model search, the colouring, seating, matching,
+      pick and arcs pictures can also play <em>how the search found them</em>: every choice, dead end
+      and model in turn, beside the tree of the search.</p>
+    <figure class="shot"><a href="../ide/?example=map-colouring&amp;view=picture&amp;show=film&amp;frame=40"><img src="img/search.png" alt="" width="1280" height="760" loading="lazy"></a>
+      <figcaption data-t>The search for colourings of a map: the tree of its choices on the right, its dead ends in red.</figcaption></figure>
+    <h3 data-t>The kinds of picture</h3>
+    <p data-t>Each kind takes the names of the relations it draws, in this order; the example in brackets
+      uses it.</p>
+    <table class="ref kinds">
+      <thead><tr><th data-t>Line</th><th data-t>What it draws</th></tr></thead>
+      <tbody>
+        <tr><td><code>towers plan start stick</code></td><td data-t>The Towers of Hanoi: <code>plan(move, ring, from, to)</code> played from the
+          rings' places in <code>start</code>, the sticks in <code>stick</code>'s order (towers of Hanoi).</td></tr>
+        <tr><td><code>stacks plan start</code></td><td data-t>The blocks world: <code>plan(move, block, to)</code> played from <code>start</code>,
+          whose columns are the blocks and whose row says what each stands on (blocks world).</td></tr>
+        <tr><td><code>paths arc path minpath a</code></td><td data-t>Shortest paths from <code>a</code> over <code>arc(from, to, len)</code>: the paths
+          step by step, a shorter one replacing a longer one, then the tree of the shortest (minimal paths).</td></tr>
+        <tr><td><code>spread edge dist</code></td><td data-t>A breadth-first search: <code>dist(node, d)</code> revealed ring by ring over the graph
+          <code>edge(a, b)</code> (collaboration distance).</td></tr>
+        <tr><td><code>tree parent closure badge …</code></td><td data-t>A tree of <code>parent(a, b)</code>; a closure relation (or <code>-</code>) drawn as
+          curved arrows step by step; relations <code>(node, value)</code> as badges under the nodes (ancestors,
+          bill of materials, org chart).</td></tr>
+        <tr><td><code>layers requires depth passed open</code></td><td data-t>Items in columns by <code>depth</code>, arrows from each prerequisite; per person,
+          what they passed and what is open (course prerequisites).</td></tr>
+        <tr><td><code>groups road component</code></td><td data-t>A directed graph, coloured group by group by <code>component(node, leader)</code>
+          (connected components).</td></tr>
+        <tr><td><code>colouring border colour</code></td><td data-t>A map: regions joined by <code>border(a, b)</code>, coloured by <code>colour(region,
+          colour)</code>, model after model (map colouring).</td></tr>
+        <tr><td><code>seating at like dislike</code></td><td data-t>Guests at tables, <code>at(person, table)</code>, friends and foes joined; one seating
+          after another (seating, team building).</td></tr>
+        <tr><td><code>matching can_do assign</code></td><td data-t>Two columns joined by <code>can_do(a, b, cost)</code>; a model's <code>assign</code>
+          drawn bold (task assignment).</td></tr>
+        <tr><td><code>pick cover ground</code></td><td data-t>A graph <code>cover(a, b)</code>; the nodes a model picks in <code>ground(node)</code>
+          filled (network search, cheapest network).</td></tr>
+        <tr><td><code>arcs edge in_tree root</code></td><td data-t>A weighted graph <code>edge(a, b, cost)</code>; a model's <code>in_tree</code> arcs
+          bold, the root ringed (spanning tree with a weak constraint).</td></tr>
+        <tr><td><code>trees edge arc tree_cost best_cost root</code></td><td data-t>Candidate spanning trees, each tree's arcs and cost, then the cheapest
+          (spanning tree).</td></tr>
+        <tr><td><code>sets cover output ground_cost optimum_output point</code></td><td data-t>Candidate sets on a graph, their costs, the best (monitoring).</td></tr>
+        <tr><td><code>teams member cost best …</code></td><td data-t>Candidate splits into teams, their costs, the best; pair relations drawn between
+          two people of one team (team building).</td></tr>
+        <tr><td><code>bars emp name salary marker …</code></td><td data-t>Bars of a relation by the named columns; each marker relation marks the bars
+          it agrees with (employees).</td></tr>
+        <tr><td><code>search relation …</code></td><td data-t>The search itself: the facts it chooses, the tree of its choices, its models and
+          dead ends.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="data">
+    <h2 data-t>Data</h2>
+    <ul class="points">
+      <li data-t><strong>The Data tab</strong> (left) shows the facts of each <code>ext</code> predicate as a
+        table you can edit: change a cell and press <kbd>Enter</kbd>, add or delete rows, paste rows copied
+        from a spreadsheet. What you change is written into the program's <code>facts</code> section.</li>
+      <li data-t><strong>Load data…</strong> reads facts from files: CSV files named after their predicates
+        (<code>arc.csv</code>), or a SQLite database whose tables are matched to predicates by name. The
+        files stay in your browser.</li>
+      <li data-t><strong>Export</strong> saves the result as an SQL script (<code>CREATE TABLE</code> and
+        <code>INSERT</code> for the derived relations), the table shown as CSV, or all tables as a zip of CSV files.</li>
+    </ul>
+    <figure class="shot"><a href="../ide/?example=bill-of-materials&amp;left=data&amp;tab=total"><img src="img/data.png" alt="" width="1280" height="760" loading="lazy"></a>
+      <figcaption data-t>The bill of materials: its components as an editable table, the totals it derives on the right.</figcaption></figure>
+  </section>
+
+  <section id="keys">
+    <h2 data-t>Keys</h2>
+    <table class="ref keys">
+      <tbody>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Enter</kbd></td><td data-t>Run</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Space</kbd></td><td data-t>Suggestions; <kbd>↑</kbd> <kbd>↓</kbd> choose, <kbd>Enter</kbd> or <kbd>Tab</kbd> take, <kbd>Esc</kbd> closes</td></tr>
+        <tr><td><kbd>Tab</kbd></td><td data-t>Indent by four spaces</td></tr>
+        <tr><td><kbd>F10</kbd> · <kbd>Shift</kbd>+<kbd>F10</kbd></td><td data-t>Debug: the next step · the step before</td></tr>
+        <tr><td><kbd>F8</kbd></td><td data-t>Debug: on to the next breakpoint</td></tr>
+        <tr><td><kbd>F9</kbd></td><td data-t>Set or clear a breakpoint on the rule at the cursor</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td data-t>End debugging; clear the highlight a graph node left</td></tr>
+        <tr><td><kbd>Space</kbd></td><td data-t>Play or pause the picture</td></tr>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td data-t>On the divider between the panes: make the program narrower or wider</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="links">
+    <h2 data-t>Links to a state</h2>
+    <p data-t>A link can open the IDE on an example in a given state, to share it or to point at something:</p>
+<pre class="code">dlq-lang.org/ide/?example=minpath&amp;debug=3
+dlq-lang.org/ide/?example=ancestors&amp;graph=pdg&amp;node=ancestor
+dlq-lang.org/ide/?example=towers-of-hanoi&amp;view=picture&amp;frame=7</pre>
+    <p data-t><code>example</code> is an example's name as the list shows it; <code>mode</code> compute, search or
+      stable; <code>view</code> model, graph or picture; <code>tab</code> a relation; <code>graph</code> pdg, goa,
+      gza or vars:R1; <code>node</code> a graph node to go to; <code>debug</code> a step; <code>why</code>
+      relation:row; <code>frame</code> a frame of the picture; <code>show=film</code> the search's film;
+      <code>left=data</code> the Data tab.</p>
+  </section>
+</main>
+
+<footer class="bottom">© 2004–2026 <a href="../#authors" data-t>The DLQ authors</a> · DLQ — Quantified Datalog · <a href="../" data-t>dlq-lang.org</a> · <a href="https://github.com/dmytroletuchiy/DLQ" data-t>Source on GitHub</a></footer>
+</body>
+</html>

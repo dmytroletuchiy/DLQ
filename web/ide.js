@@ -17,6 +17,7 @@
   const TAB_KEY = 'dlq.ide.tab';
   const MODE_KEY = 'dlq.ide.mode';
   const GRAPH_KEY = 'dlq.ide.graph';
+  const SEEN_KEY = 'dlq.ide.seen'; // the first visit's hint was shown
 
   let wasmBytes = null;
   let engine = null;
@@ -1240,6 +1241,25 @@
     exportMenu.querySelector('[data-export="zip"]').disabled = !currentRels.length;
   });
   document.addEventListener('click', closeExportMenu);
+
+  // ---- help: the keys, and the guide ----
+
+  const helpMenu = $('helpMenu');
+  const helpBtn = $('helpBtn');
+  function closeHelp() {
+    helpMenu.hidden = true;
+    helpBtn.setAttribute('aria-expanded', 'false');
+  }
+  helpBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeExportMenu();
+    helpMenu.hidden = !helpMenu.hidden;
+    helpBtn.setAttribute('aria-expanded', String(!helpMenu.hidden));
+    writeStore(SEEN_KEY, '1');
+  });
+  helpMenu.addEventListener('click', (e) => e.stopPropagation());
+  document.addEventListener('click', closeHelp);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeHelp(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeExportMenu(); });
   exportMenu.addEventListener('click', async (e) => {
     const kind = e.target.closest('button')?.dataset.export;
@@ -1926,10 +1946,73 @@
   });
   src.addEventListener('input', showLoadedExample);
 
+  // ---- links: the IDE opened in a given state ----
+  //
+  //   ide/?example=minpath&view=graph&graph=pdg&node=path
+  //   ide/?example=minpath&debug=3        (step 3 of a debugging session)
+  //   ide/?example=ancestors&why=ancestor:4   (the derivation of a fact)
+  //   ide/?example=towers-of-hanoi&view=picture&frame=7
+  //
+  // example: an example's name as the examples list shows it; mode: compute,
+  // search or stable; view: model, graph or picture; tab: a relation; graph:
+  // pdg, goa, gza or vars:R1; node: a graph node to go to; debug: a step;
+  // why: relation:row; frame: a picture's frame, still; show: film, the
+  // search that found the models; left: data.
+  const link = new URLSearchParams(location.search);
+
+  function linkedExample() {
+    const name = link.get('example');
+    return name ? examples.find((ex) => ex.name === name) : null;
+  }
+
+  async function applyLink() {
+    const mode = { compute: '0', search: '2', stable: '3' }[link.get('mode') ?? ''];
+    if (mode && mode !== modeSel.value) {
+      modeSel.value = mode;
+      await runProgram();
+    }
+    const tab = link.get('tab');
+    if (tab) { activeTab = tab; if (lastResult) showResult(lastResult, lastMs); }
+    if (link.get('left') === 'data') setLeftView('data');
+    const step = link.get('debug');
+    if (step !== null) {
+      await startDebug();
+      if (dbg) showStep(Number(step) || 0);
+      if (tab && dbg) { dbg.follow = false; $('dbgFollow').checked = false; activeTab = tab; showResult(lastResult, lastMs); }
+    }
+    const why = /^(.+):(\d+)$/.exec(link.get('why') ?? '');
+    if (why) explain(why[1], Number(why[2]));
+    const v = link.get('view');
+    if (v === 'model' || v === 'graph' || v === 'picture') setView(v);
+    const kind = link.get('graph');
+    if (kind && graphList().some((g) => g.kind === kind)) {
+      activeGraph = kind;
+      refreshGraphs();
+      if (view !== 'graph') setView('graph');
+    }
+    const node = link.get('node');
+    const g = graphList().find((x) => x.kind === activeGraph);
+    if (node && g) {
+      if (view !== 'graph') setView('graph');
+      nodeClicked(g, node);
+    }
+    if (link.get('show') === 'film' && !$('picShow').hidden) {
+      $('picShow').value = 'film';
+      refreshPicture();
+    }
+    const frame = link.get('frame');
+    if (frame !== null && picture && !picture.error) {
+      if (view !== 'picture') setView('picture');
+      seekPicture(Number(frame) || 0);
+    }
+  }
+
   async function init() {
     const saved = readStore(MODE_KEY);
     if (saved && [...modeSel.options].some((o) => o.value === saved)) modeSel.value = saved;
-    src.value = readStore(DRAFT_KEY) ?? examples[0]?.source ?? '';
+    const linked = linkedExample();
+    src.value = linked ? linked.source : readStore(DRAFT_KEY) ?? examples[0]?.source ?? '';
+    if (linked) { modeSel.value = '0'; applyPragma(linked.source); writeStore(DRAFT_KEY, src.value); }
     showLoadedExample();
     render();
     runBtn.disabled = true;
@@ -1944,7 +2027,13 @@
       runBtn.disabled = false;
       syncStepButton();
       setStatus('ready — Ctrl+Enter runs');
-      runProgram();
+      const first = !readStore(SEEN_KEY);
+      await runProgram();
+      await applyLink();
+      // a first visit gets one hint, once
+      if (first && !link.toString()) setStatus('New here? Run, or Debug to go step by step; ? opens the keys and the guide');
+      writeStore(SEEN_KEY, '1');
+      document.documentElement.dataset.ready = '1'; // for the guide's screenshots
     } catch (e) {
       setStatus(e.message, true);
     }

@@ -146,6 +146,24 @@ code { font-family: var(--mono); font-size: 0.92em; }
 .tag.planned { color: var(--muted); border-color: var(--line); }
 .note { color: var(--muted); font-size: 15px; }
 
+/* The IDE guide: screenshots, reference tables, keys. */
+.guide .intro { padding-top: 48px; }
+.shot { margin: 18px 0 22px; }
+.shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 2px 12px rgb(0 0 0 / 0.06); }
+.shot a:hover img { border-color: var(--accent); }
+.shot figcaption { margin-top: 8px; font-size: 14px; color: var(--muted); }
+.points { padding-left: 1.2em; }
+.points li { margin: 8px 0; }
+.ref { width: 100%; border-collapse: collapse; font-size: 15px; margin: 10px 0 18px; }
+.ref th, .ref td { text-align: left; vertical-align: top; padding: 8px 14px 8px 0; border-bottom: 1px solid var(--line); }
+.ref thead th { font-size: 13px; font-weight: 600; color: var(--muted); }
+.ref tbody th { white-space: nowrap; font-weight: 600; }
+.ref.keys td:first-child { white-space: nowrap; }
+.ref.kinds td:first-child { width: 34%; }
+.ref.kinds td:first-child code { color: var(--kw); }
+kbd { font: 0.85em var(--mono); padding: 1px 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--panel); }
+.badge-new { padding: 0 5px; border-radius: 8px; font-size: 12px; font-weight: 700; color: var(--panel); background: #b26a00; }
+
 .pubs-title { margin: 28px 0 8px; }
 .pubs { margin: 0; padding-left: 1.4em; color: var(--muted); font-size: 15px; }
 .pubs li { margin: 4px 0; }
@@ -199,4 +217,9 @@ code { font-family: var(--mono); font-size: 0.92em; }
   .proofs tr { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
   .proofs td { padding: 0; border: 0; }
   .proofs td:last-child { grid-column: 2; white-space: normal; margin-top: 2px; }
+  .ref tbody th, .ref.kinds td:first-child { white-space: normal; }
+  .ref tr { display: grid; grid-template-columns: minmax(0, 1fr); padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .ref th, .ref td { padding: 0; border: 0; }
+  .ref.keys tr { grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; }
+  .ref thead { display: none; }
 }
