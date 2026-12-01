@@ -20,11 +20,11 @@ goal at that point.
 | Stage | Dissertation | Module | State |
 |---|---|---|---|
 | 1 | §2.1 terms, atoms, substitutions, composition; §2.2 safety conditions 1–2 | `DLQ/Syntax.lean` | done |
-| 2 | §2.2 Herbrand interpretations, truth of facts and rules, models | `DLQ/Semantics.lean` | |
-| 3 | §2.2 `T_S`, monotone on the lattice of subsets of HB; `M(S) = lfp(T_S)` | `DLQ/Fixpoint.lean` | |
+| 2 | §2.2 Herbrand interpretations, truth of facts and rules, models | `DLQ/Semantics.lean` | done |
+| 3 | §2.2 `T_S`, monotone on the lattice of subsets of HB; `M(S) = lfp(T_S)`, the least model; `S ⊢ G ⟺ S ⊨ G` | `DLQ/Fixpoint.lean` | done |
 | 4 | §2.2 stratified Datalog¬: `M¬(S)` stratum by stratum | `DLQ/Stratified.lean` | |
 | 5 | §2.3.1 full attributives `[..]` `~[..]`; the reduction `T-α`; Proposition 2.1, Corollary 2.1; safety condition 3 | `DLQ/FullAttributives.lean` | |
-| 6 | §2.3.2 partial attributives `{..}` `~{..}`; `T^π_S`; Proposition 2.2 (the chain converges on a finite base), Corollary 2.2 | `DLQ/PartialAttributives.lean` | |
+| 6 | §2.3.2 partial attributives `{..}` `~{..}`; `T*_S`; Proposition 2.2 (the chain converges on a finite base), Corollary 2.2 | `DLQ/PartialAttributives.lean` | |
 | 7 | §2.4.1–2.4.2 types, built-ins, function terms; Theorem 2.1; safety conditions 4–7 | `DLQ/Typed.lean` | |
 | 8 | §2.4.3 the counter; `T^c_S`; §3.3.2 the minimality principle; Theorem 2.2; safety condition 8 | `DLQ/Counter.lean` | |
 | — | New since 2004: model search, restrictions, weak constraints, … | `DLQ/New/*.lean` | |

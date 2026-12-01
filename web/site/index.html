@@ -192,8 +192,16 @@
           <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Syntax.lean#L87"><code>example</code></a><span class="tag proved">proved</span></td></tr>
         <tr><td>§2.2</td><td>Safety conditions 1 and 2, decided for any program</td>
           <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Syntax.lean#L188"><code>Program.safe</code></a><span class="tag">defined</span></td></tr>
-        <tr><td>§2.2</td><td><var>T<sub>S</sub></var> is monotone; the least model M(S) = lfp(<var>T<sub>S</sub></var>)</td>
-          <td><span class="tag planned">planned</span></td></tr>
+        <tr><td>§2.2</td><td>Herbrand interpretations; the truth of facts and rules; models</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Semantics.lean#L63"><code>IsModel</code></a><span class="tag">defined</span></td></tr>
+        <tr><td>§2.2</td><td><var>T<sub>S</sub></var> is monotone on the lattice of subsets of HB</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Fixpoint.lean#L58"><code>Program.T_mono</code></a><span class="tag proved">proved</span></td></tr>
+        <tr><td>§2.2</td><td>M(S) = lfp(<var>T<sub>S</sub></var>) is the least model: the intersection of all models</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Fixpoint.lean#L85"><code>Program.M_eq_sInter</code></a><span class="tag proved">proved</span></td></tr>
+        <tr><td>§2.2</td><td>Derivation is sound and complete: S ⊢ G ⟺ S ⊨ G</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Fixpoint.lean#L127"><code>Program.derives_iff_entails</code></a><span class="tag proved">proved</span></td></tr>
+        <tr><td>§2.2</td><td>The example: {p(a), q(a)} is the minimal model of p(a). q(X) :- p(X).</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Fixpoint.lean#L162"><code>I₁_minimal</code></a><span class="tag proved">proved</span></td></tr>
         <tr><td>§2.2</td><td>Stratified Datalog¬: the model built stratum by stratum</td>
           <td><span class="tag planned">planned</span></td></tr>
         <tr><td>§2.3.1</td><td>Proposition 2.1, Corollary 2.1: full attributives reduce to stratified Datalog¬</td>
