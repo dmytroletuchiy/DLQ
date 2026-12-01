@@ -238,7 +238,7 @@ button.ghost:disabled, .bar button.ghost:disabled { opacity: 0.45; cursor: defau
 .dpaste textarea { width: 100%; min-height: 90px; font: 13px var(--mono); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
 .dempty { color: var(--muted); padding: 24px 4px; }
 
-.editor { flex: 1; min-height: 0; display: flex; background: var(--panel); }
+.editor { flex: 1; min-height: 10em; display: flex; background: var(--panel); }
 
 .gutter {
   flex: none;
@@ -379,7 +379,8 @@ tr.new td { background: color-mix(in srgb, var(--warn) 16%, transparent); }
 .dlq-graph .g-node.lit .shape { stroke: var(--warn); stroke-width: 3; }
 
 /* step by step */
-.debug { flex: none; border-top: 1px solid var(--line); background: var(--panel); }
+/* when the pane is short, the notes and then the list of new facts give way to the editor */
+.debug { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); background: var(--panel); }
 .debug-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px 2px; }
 .debug-bar button { padding: 3px 10px; }
 .debug-bar button:disabled { opacity: 0.45; cursor: default; }
@@ -387,7 +388,7 @@ tr.new td { background: color-mix(in srgb, var(--warn) 16%, transparent); }
 /* the panel keeps one height from step to step, so its buttons stay under the pointer */
 .dbg-info { padding: 2px 12px 4px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dbg-info strong { color: var(--fg); }
-.dbg-facts { height: calc(5 * 1.5em + 4px); overflow: auto; margin: 0; padding: 0 0 4px; list-style: none; font: 13px/1.5 var(--mono); }
+.dbg-facts { flex: 0 1 auto; height: calc(5 * 1.5em + 4px); min-height: calc(1.5em + 4px); overflow: auto; margin: 0; padding: 0 0 4px; list-style: none; font: 13px/1.5 var(--mono); }
 .dbg-facts li { padding: 0 12px; white-space: nowrap; }
 .dbg-facts li[title] { cursor: pointer; }
 .dbg-facts li[title]:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
@@ -395,6 +396,8 @@ tr.new td { background: color-mix(in srgb, var(--warn) 16%, transparent); }
 .dbg-facts .more { color: var(--muted); }
 
 .run-wrap { display: flex; gap: 6px; }
+/* Debug while the program is being debugged */
+#stepRun.on { color: var(--panel); background: var(--warn); border-color: var(--warn); font-weight: 600; }
 tr.why:hover td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 
 .graph-bar {
@@ -465,7 +468,8 @@ tr.why:hover td { background: color-mix(in srgb, var(--accent) 10%, transparent)
 .dlq-graph .g-arrow.fterm { fill: var(--fg); }
 
 .diags {
-  flex: none;
+  flex: 0 1 auto;
+  min-height: 2.2em;
   max-height: 32%;
   overflow: auto;
   margin: 0;
@@ -527,6 +531,7 @@ tbody tr:nth-child(even) { background: var(--row-alt); }
   .editor-pane { border-bottom: 1px solid var(--line); }
   .bar { padding: 8px 16px; }
   .status { margin-left: 0; width: 100%; }
+  .split:has(.debug:not([hidden])) { grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); }
 }
 
 /* Phones: one column the page scrolls through - the editor most of a screen
@@ -564,6 +569,9 @@ tbody tr:nth-child(even) { background: var(--row-alt); }
 
   .split { display: block; }
   .editor-pane { height: 64vh; height: 64svh; min-height: 320px; border-bottom: 1px solid var(--line); }
+  /* the step panel and the notes stand below the editor, which keeps its height */
+  .editor-pane:has(.debug:not([hidden])) { height: auto; }
+  .editor-pane:has(.debug:not([hidden])) .editor { flex: none; height: 56vh; height: 56svh; min-height: 300px; }
   .diags { max-height: 30%; }
   .views { padding: 6px 12px 0; }
   .summary, .table-bar, .models, .graph-bar { padding-left: 12px; padding-right: 12px; }

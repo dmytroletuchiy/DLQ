@@ -181,6 +181,10 @@
 
   function currentBands() {
     const list = [];
+    if (dbg && dbg.k === 0) {
+      const at = factsLines(src.value);
+      if (at) list.push({ from: at[0], to: at[1], cls: 'step' });
+    }
     if (dbg) {
       for (const ri of dbg.steps[dbg.k].rules) {
         const rule = dbg.r.rules[ri];
@@ -192,6 +196,18 @@
       list.push({ from: t.from, to: t.to, cls: 'focus', flash: focus.flash });
     }
     return list;
+  }
+
+  /** The lines of the facts section - where step 0 stands - without its trailing blank lines. */
+  function factsLines(text) {
+    const lines = text.split('\n');
+    const start = lines.findIndex((l) => /^\s*facts\b/.test(l));
+    if (start < 0) return null;
+    let end = start;
+    for (let i = start + 1; i < lines.length && !/^\s*(declare|rules|restrictions|weak|goal)\b/.test(lines[i]); i++) {
+      if (lines[i].trim()) end = i;
+    }
+    return [start + 1, end + 1];
   }
 
   function drawBands(bands) {
@@ -559,7 +575,7 @@
       // program can be computed; a program only model search runs cannot.
       const check = await safeCall(src.value, 8).catch(() => null);
       if (!check || check.diagnostics.some((d) => d.severity === 'error')) {
-        setStatus('Step by step replays Compute, and this program runs only in Search: the Picture tab plays the search as a film', true);
+        setStatus('Debug replays Compute, and this program runs only in Search: the Picture tab plays the search as a film', true);
         return;
       }
       modeSel.value = '0';
@@ -573,8 +589,12 @@
     $('dbgFollow').checked = true;
     $('dbgSlider').max = String(r.steps);
     $('debug').hidden = false;
+    $('stepRun').classList.add('on');
     if (leftView !== 'program') setLeftView('program');
     showStep(0);
+    const ff = factsLines(src.value);
+    if (ff) revealLine(ff[0], false);
+    setStatus('debugging: F10 steps, F8 continues, Esc ends');
   }
 
   function stopDebug() {
@@ -582,6 +602,7 @@
     clearInterval(dbgTimer);
     dbg = null;
     $('debug').hidden = true;
+    $('stepRun').classList.remove('on');
     render();
     if (lastResult) showResult(lastResult, lastMs);
   }
@@ -605,7 +626,7 @@
     const stratum = st.stratum !== null ? dbg.r.strata[st.stratum] : null;
     const where = stratum ? ` · stratum ${st.stratum + 1}: ${stratum.join(', ')}` : '';
     let what;
-    if (dbg.k === 0) what = `${st.facts.length} given fact(s)`;
+    if (dbg.k === 0) what = `${st.facts.length} given fact(s), before any rule - ▶ Step (F10) applies the rules`;
     else if (st.fixpoint) what = 'nothing new: the stratum is complete (its fixpoint)';
     else what = `${st.facts.length} new fact(s) by ${[...st.rules].sort((a, b) => a - b).map(ruleLabel).join(', ')}`;
     const end = dbg.k === max ? (dbg.r.stopped ? ` · ${dbg.r.stopped}` : ' · the end: this is the model') : '';
@@ -629,6 +650,7 @@
     const wrap = $('table');
     const keep = wrap.scrollTop;
     showResult(dbg.r, lastMs);
+    setStatus('debugging: F10 steps, F8 continues, Esc ends');
     wrap.scrollTop = keep;
     const rows = wrap.querySelectorAll('tr.new');
     if (rows.length) {
@@ -1859,10 +1881,10 @@
     const errors = !r || r.diagnostics.some((d) => d.severity === 'error');
     b.disabled = errors;
     b.title = !errors
-      ? `Run step by step${modeCode() !== 0 ? ' (in Compute)' : ''}: F10 the next step, F8 on to the next breakpoint (click a rule's line number to set one), Esc ends`
+      ? `Debug: run the program step by step, as the evaluation goes${modeCode() !== 0 ? ' (in Compute)' : ''} - F10 the next step, F8 on to the next breakpoint (click a rule's line number to set one), Esc ends`
       : modeCode() !== 0 && r && !diags.some((d) => d.severity === 'error')
-        ? 'Step by step replays Compute, and this program runs only in Search; the Picture tab plays the search as a film'
-        : 'Step by step needs a program Compute can run: correct the errors first';
+        ? 'Debug replays Compute, and this program runs only in Search; the Picture tab plays the search as a film'
+        : 'Debug needs a program Compute can run: correct the errors first';
   }
   modeSel.addEventListener('change', () => {
     writeStore(MODE_KEY, modeSel.value);
