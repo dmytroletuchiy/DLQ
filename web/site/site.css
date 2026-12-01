@@ -10,6 +10,7 @@
   --full: #c2410c;
   --partial: #0f766e;
   --neg: #c62828;
+  --ok: #1a7f37;
   --mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
   color-scheme: light;
 }
@@ -27,6 +28,7 @@
     --full: #ff9e64;
     --partial: #4fd6be;
     --neg: #ff6b6b;
+    --ok: #3fb950;
     color-scheme: dark;
   }
 }
@@ -105,6 +107,7 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 .code .n { color: var(--neg); font-weight: 700; }
 .code .p { color: var(--partial); font-weight: 700; }
 .code .f { color: var(--full); font-weight: 700; }
+.code .c { color: var(--muted); }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 14px; }
 .grid.two { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
@@ -130,6 +133,18 @@ code { font-family: var(--mono); font-size: 0.92em; }
 .changes { margin: 0; padding-left: 1.3em; }
 .changes li { margin: 6px 0; }
 .tag { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 9px; font-size: 12px; font-weight: 600; vertical-align: 2px; color: var(--accent); border: 1px solid var(--accent); }
+
+/* DLQ in Lean: each statement of the dissertation and where it stands. */
+.badge img { display: inline-block; vertical-align: -2px; margin-left: 8px; font-size: 12px; font-weight: 400; }
+.proofs { width: 100%; border-collapse: collapse; font-size: 15px; margin: 8px 0 18px; }
+.proofs th { text-align: left; font-size: 13px; font-weight: 600; color: var(--muted); padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); }
+.proofs td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.proofs td:first-child { white-space: nowrap; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+.proofs td:last-child { white-space: nowrap; padding-right: 0; }
+.proofs td:last-child .tag:first-child { margin-left: 0; }
+.tag.proved { color: var(--ok); border-color: var(--ok); }
+.tag.planned { color: var(--muted); border-color: var(--line); }
+.note { color: var(--muted); font-size: 15px; }
 
 .pubs-title { margin: 28px 0 8px; }
 .pubs { margin: 0; padding-left: 1.4em; color: var(--muted); font-size: 15px; }
@@ -180,4 +195,8 @@ code { font-family: var(--mono); font-size: 0.92em; }
     font-size: 12.5px;
   }
   .card, .author { padding: 14px 16px; }
+  .proofs thead { display: none; }
+  .proofs tr { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .proofs td { padding: 0; border: 0; }
+  .proofs td:last-child { grid-column: 2; white-space: normal; margin-top: 2px; }
 }

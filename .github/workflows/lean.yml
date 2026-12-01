@@ -1,0 +1,33 @@
+name: Lean
+
+# The Lean formalization of the dissertation's semantics (lean/): every proof
+# is checked, and the exercises still compile around their `sorry`s.
+on:
+  push:
+    branches: [main]
+    paths: ['lean/**', '.github/workflows/lean.yml']
+  pull_request:
+    paths: ['lean/**', '.github/workflows/lean.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lean-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Check the proofs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: lean
+
+      - name: The exercises compile
+        working-directory: lean
+        run: for f in DLQ/Exercises/*.lean; do lake env lean "$f"; done

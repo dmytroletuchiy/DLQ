@@ -56,6 +56,9 @@ as they were. Everything added since then is listed here, the newest first.
 
 **2026**
 
+- **DLQ in Lean.** The semantics of the dissertation written down in Lean 4
+  ([lean/](lean/)), so that a computer checks its definitions and proofs, the
+  dissertation's propositions and theorems one by one.
 - **Weak constraints**, as in DLV: a `weak` section of
   `penalty(weight, level) :- body;` items. Each distinct way a body holds adds
   its weight to the model's cost at its level, and model search keeps only the
@@ -97,8 +100,9 @@ crates/dlq-cli    `dlq` command-line runner
 crates/dlq-wasm   C-ABI entry points compiled to WebAssembly for the IDE
 web/              the browser IDE (static; opens from disk)
 examples/         sample programs (also loaded into the IDE)
+lean/             the dissertation's semantics in Lean 4, with exercises
 tools/            build-web.mjs, build-site.mjs, wasm-smoke.mjs, make-icons.py, make-sqlite-fixture.py
-.github/          the CI workflow
+.github/          the CI workflows (the engine and the site; the Lean proofs)
 ```
 
 ## Build and run

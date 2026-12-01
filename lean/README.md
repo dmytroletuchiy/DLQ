@@ -1,0 +1,53 @@
+# DLQ in Lean 4
+
+A machine-checked account of the semantics of DLQ, starting from the 2004
+dissertation (section 2: logic-predicate models; section 3.3: the minimality
+principle) and then extending, one module per addition, to what is new since
+2004.
+
+## Setup
+
+1. Install elan (the Lean version manager): <https://lean-lang.org/install/>.
+2. Install the *Lean 4* extension in VS Code and open this `lean/` folder.
+3. In a terminal here: `lake exe cache get` (prebuilt Mathlib, about 5 GB),
+   then `lake build`.
+
+Open a `.lean` file and put the cursor inside a proof: the Infoview shows the
+goal at that point.
+
+## Roadmap
+
+| Stage | Dissertation | Module | State |
+|---|---|---|---|
+| 1 | §2.1 terms, atoms, substitutions, composition; §2.2 safety conditions 1–2 | `DLQ/Syntax.lean` | done |
+| 2 | §2.2 Herbrand interpretations, truth of facts and rules, models | `DLQ/Semantics.lean` | |
+| 3 | §2.2 `T_S`, monotone on the lattice of subsets of HB; `M(S) = lfp(T_S)` | `DLQ/Fixpoint.lean` | |
+| 4 | §2.2 stratified Datalog¬: `M¬(S)` stratum by stratum | `DLQ/Stratified.lean` | |
+| 5 | §2.3.1 full attributives `[..]` `~[..]`; the reduction `T-α`; Proposition 2.1, Corollary 2.1; safety condition 3 | `DLQ/FullAttributives.lean` | |
+| 6 | §2.3.2 partial attributives `{..}` `~{..}`; `T^π_S`; Proposition 2.2 (the chain converges on a finite base), Corollary 2.2 | `DLQ/PartialAttributives.lean` | |
+| 7 | §2.4.1–2.4.2 types, built-ins, function terms; Theorem 2.1; safety conditions 4–7 | `DLQ/Typed.lean` | |
+| 8 | §2.4.3 the counter; `T^c_S`; §3.3.2 the minimality principle; Theorem 2.2; safety condition 8 | `DLQ/Counter.lean` | |
+| — | New since 2004: model search, restrictions, weak constraints, … | `DLQ/New/*.lean` | |
+
+## Exercises
+
+`DLQ/Exercises/StageN.lean` hold statements with `sorry` for the reader to
+prove. They are not part of the default build.
+
+## Notes on the source
+
+The operators `T*_S` (§2.3.2; `T•_S` in the dissertation) and `T^c_S`
+(§2.4.3) are drawn as text frames beside a brace, in the Symbol font; a plain
+text export loses them, LibreOffice keeps them. As written:
+
+```
+T*_S(i) = Δℑ_i                    if i = 1        T^c_S(i) = Δℑ_i θ_i                 if i = 1
+          T*_S(i−1) ∪ Δℑ_i         if i > 1                   T^c_S(i−1) ∪ Δℑ_i θ_i     if i > 1
+
+Δℑ_i = infer*(FACTS(S) ∪ RULES(S))       if i = 1
+       ℑ_i − infer*(ℑ_{i−1} ∪ RULES(S))  if i > 1
+```
+
+`θ_i` gives the counter variables of the facts derived at step `i` unique
+integers. `Δℑ_i` is "the facts derived at step `i`": the formalization takes
+it as `infer*(ℑ_{i−1} ∪ RULES(S)) − ℑ_{i−1}`, the author's intended reading.

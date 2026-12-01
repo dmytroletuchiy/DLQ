@@ -41,6 +41,7 @@
     <a href="#language">Language</a>
     <a href="#evaluation">Evaluation</a>
     <a href="#new">New</a>
+    <a href="#lean">Lean</a>
     <a href="#authors">Authors</a>
     <a href="#contact">Contact</a>
     <a class="gh" href="https://github.com/dmytroletuchiy/DLQ" title="The source code on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg><span>GitHub</span></a>
@@ -147,6 +148,9 @@
       Everything added since then is listed here, the newest first.</p>
     <h3 class="new-year">2026</h3>
     <ul class="changes">
+      <li><strong>DLQ in Lean.</strong> The semantics of the dissertation written down in Lean 4, so that
+        a computer checks its definitions and proofs, the dissertation's propositions and theorems one by
+        one; see <a href="#lean">DLQ in Lean</a>.</li>
       <li><strong>Weak constraints</strong>, as in DLV: a <code>weak</code> section of
         <code>penalty(weight, level) :- body;</code> items. Each distinct way a body holds adds its weight
         to the model's cost at its level, and model search keeps only the cheapest models, comparing the
@@ -170,6 +174,56 @@
         world) and examples of the DLV User Manual.</li>
     </ul>
     <p>Every change is in the <a href="https://github.com/dmytroletuchiy/DLQ/commits/main">history of the source code</a>.</p>
+  </section>
+
+  <section id="lean">
+    <h2>DLQ in Lean <a class="badge" href="https://github.com/dmytroletuchiy/DLQ/actions/workflows/lean.yml"><img
+      src="https://github.com/dmytroletuchiy/DLQ/actions/workflows/lean.yml/badge.svg" alt="Lean build status" height="20"></a></h2>
+    <p>The semantics of the 2004 dissertation is being written down in <a href="https://lean-lang.org">Lean 4</a>
+      with <a href="https://leanprover-community.github.io/">Mathlib</a>, so that a computer checks every
+      definition and every proof. The work follows the dissertation section by section, and then takes
+      each addition listed under <a href="#new">New since 2004</a> in turn.</p>
+    <table class="proofs">
+      <thead><tr><th>Dissertation</th><th>Statement</th><th>In Lean</th></tr></thead>
+      <tbody>
+        <tr><td>§2.1</td><td>Composing substitutions is applying them one after the other: t(θσ) = (tθ)σ</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Syntax.lean#L146"><code>Term.subst_comp</code></a><span class="tag proved">proved</span></td></tr>
+        <tr><td>§2.1</td><td>The example of substitution: ¬p(a, X, Y, b){X/c, Y/X} = ¬p(a, c, X, b)</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Syntax.lean#L87"><code>example</code></a><span class="tag proved">proved</span></td></tr>
+        <tr><td>§2.2</td><td>Safety conditions 1 and 2, decided for any program</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Syntax.lean#L188"><code>Program.safe</code></a><span class="tag">defined</span></td></tr>
+        <tr><td>§2.2</td><td><var>T<sub>S</sub></var> is monotone; the least model M(S) = lfp(<var>T<sub>S</sub></var>)</td>
+          <td><span class="tag planned">planned</span></td></tr>
+        <tr><td>§2.2</td><td>Stratified Datalog¬: the model built stratum by stratum</td>
+          <td><span class="tag planned">planned</span></td></tr>
+        <tr><td>§2.3.1</td><td>Proposition 2.1, Corollary 2.1: full attributives reduce to stratified Datalog¬</td>
+          <td><span class="tag planned">planned</span></td></tr>
+        <tr><td>§2.3.2</td><td>Proposition 2.2, Corollary 2.2: with partial attributives the steps converge to the model</td>
+          <td><span class="tag planned">planned</span></td></tr>
+        <tr><td>§2.4.2</td><td>Theorem 2.1: function terms make a program unsafe only in recursive arguments of a head</td>
+          <td><span class="tag planned">planned</span></td></tr>
+        <tr><td>§2.4.3</td><td>Theorem 2.2: a program without counting-recursive predicates has a finite model</td>
+          <td><span class="tag planned">planned</span></td></tr>
+      </tbody>
+    </table>
+    <p>What “checked” means, on the dissertation’s own example:</p>
+<pre class="code"><span class="c">-- §2.1: L = ¬p(a, X, Y, b), θ = {X/c, Y/X}, Lθ = ¬p(a, c, X, b)</span>
+<span class="k">example</span> :
+    (Literal.neg ⟨"p", [.const "a", .var "X", .var "Y", .const "b"]⟩).subst
+        [("X", .const "c"), ("Y", .var "X")]
+      = .neg ⟨"p", [.const "a", .const "c", .var "X", .const "b"]⟩ := <span class="k">by</span>
+  decide
+
+<span class="c">-- and for every substitution and term: t(θσ) = (tθ)σ</span>
+<span class="k">theorem</span> Term.subst_comp (θ σ : Subst) (t : Term) :
+    t.subst (θ.comp σ) = (t.subst θ).subst σ</pre>
+    <p><strong>Learn Lean with DLQ.</strong> Each stage comes with exercises: statements left for the
+      reader to prove, in <a href="https://github.com/dmytroletuchiy/DLQ/tree/main/lean/DLQ/Exercises">lean/DLQ/Exercises</a>.
+      The <a href="https://github.com/dmytroletuchiy/DLQ/tree/main/lean">lean folder</a> says how to set up
+      Lean; <a href="https://lean-lang.org/theorem_proving_in_lean4/">Theorem Proving in Lean 4</a> and the
+      <a href="https://adam.math.hhu.de/#/g/leanprover-community/nng4">Natural Number Game</a> teach the language.</p>
+    <p class="note">The proofs check the language as the dissertation defines it. Testing the engine
+      against the Lean definitions is a later step.</p>
   </section>
 
   <section id="authors">
