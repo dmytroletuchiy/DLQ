@@ -20,31 +20,33 @@
 //! to counter renumbering, so permutations that only renumber facts are
 //! explored once.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
 use crate::compile::{AttrKind, Step};
-use crate::eval::{Derived, Engine, Mark, ModelView, Outcome, SearchStats, sources};
+use crate::eval::{Derived, Engine, Mark, ModelView, Outcome, SearchStats, SearchTrace, TraceEvent, sources};
 use crate::value::Value;
 
 pub(crate) fn run(engine: &mut Engine, stable: bool, out: &mut Outcome) {
+    let trace = engine.opts.trace.then(SearchTrace::default);
     let mut s = Search {
         eng: engine,
         stable,
         memo: HashSet::new(),
-        model_keys: HashSet::new(),
+        model_keys: HashMap::new(),
         fired: Vec::new(),
         fired_keys: HashSet::new(),
         models: Vec::new(),
         stats: SearchStats { complete: true, ..SearchStats::default() },
         stopped: None,
         serial: 0,
+        trace,
     };
     let start = s.eng.mark();
     s.explore();
     s.eng.restore(&start);
-    let Search { models, stats, stopped, serial: _, .. } = s;
+    let Search { models, stats, stopped, trace, .. } = s;
     out.ran = true;
     out.stopped = stopped;
     out.relations = engine.views(true).into_iter().filter(|r| r.ext).collect();
@@ -52,7 +54,11 @@ pub(crate) fn run(engine: &mut Engine, stable: bool, out: &mut Outcome) {
     out.answers = models.first().map(|m| m.answers.clone()).unwrap_or_default();
     out.models = models;
     out.search = Some(stats);
+    out.trace = trace;
 }
+
+/// The events a trace keeps: enough to watch, small enough to send to a page.
+const TRACE_LIMIT: usize = 3_000;
 
 struct Fired {
     rule: usize,
@@ -70,7 +76,8 @@ struct Search<'e, 'c> {
     eng: &'e mut Engine<'c>,
     stable: bool,
     memo: HashSet<u64>,
-    model_keys: HashSet<u64>,
+    /// Each model's key and its index in `models`.
+    model_keys: HashMap<u64, usize>,
     fired: Vec<Fired>,
     fired_keys: HashSet<(usize, Vec<u32>)>,
     models: Vec<ModelView>,
@@ -78,6 +85,7 @@ struct Search<'e, 'c> {
     stopped: Option<String>,
     /// Stamp of the latest fact: facts are numbered in derivation order.
     serial: u32,
+    trace: Option<SearchTrace>,
 }
 
 /// The search's work, on an explicit stack rather than the call stack: a
@@ -159,6 +167,7 @@ impl Search<'_, '_> {
             return false;
         }
         if !self.memo.insert(self.state_key(si)) {
+            self.record(|depth| TraceEvent::Seen { depth });
             return true;
         }
         self.stats.states += 1;
@@ -179,12 +188,17 @@ impl Search<'_, '_> {
             let serial = self.serial;
             self.serial += 1;
             let from = if cand.env.is_empty() { Vec::new() } else { sources(&self.eng.c.rules[cand.rule], &cand.key.1) };
+            let fired_row = if self.trace.is_some() { cand.row.clone() } else { Vec::new() };
             if self.eng.insert(vec![Derived { rule: cand.rule, row: cand.row, from }], self.serial) == 0 {
                 self.serial = serial;
                 continue;
             }
             self.fired_keys.insert(cand.key.clone());
             self.fired.push(Fired { rule: cand.rule, env: cand.env });
+            if self.trace.is_some() {
+                let pred = self.eng.c.preds[self.eng.c.rules[cand.rule].pred].name.clone();
+                self.record(|depth| TraceEvent::Fire { depth, pred, row: fired_row });
+            }
             stack.push(Task::Try { si, cands });
             stack.push(Task::Unfire { mark, serial, key: cand.key });
             stack.push(Task::Branch(si));
@@ -229,9 +243,41 @@ impl Search<'_, '_> {
 
     fn leaf(&mut self) -> bool {
         self.stats.leaves += 1;
+        if let Some(rule) = self.broken_rule() {
+            self.stats.rejected_by_persistence += 1;
+            self.record(|depth| TraceEvent::Persistence { depth, rule });
+            return true;
+        }
+        let violations = self.eng.restrictions();
+        if !violations.is_empty() {
+            self.stats.rejected_by_restrictions += 1;
+            let message = violations.join("; ");
+            self.record(|depth| TraceEvent::Restriction { depth, message });
+            return true;
+        }
+        let key = self.model_key();
+        if let Some(&index) = self.model_keys.get(&key) {
+            self.record(|depth| TraceEvent::Model { depth, index, new: false });
+            return true;
+        }
+        let index = self.models.len();
+        self.model_keys.insert(key, index);
+        self.record(|depth| TraceEvent::Model { depth, index, new: true });
+        self.models.push(ModelView { relations: self.eng.views(false), answers: self.eng.answers() });
+        if self.models.len() >= self.eng.opts.max_models {
+            self.stats.complete = false;
+            self.stopped = Some(format!("search stopped after {} models (the limit)", self.models.len()));
+            return false;
+        }
+        true
+    }
+
+    /// A fired rule whose cyclic `~[..]` (in stable mode, also `~{..}`) no
+    /// longer holds in the outcome, if there is one.
+    fn broken_rule(&self) -> Option<usize> {
         let eng: &Engine = self.eng;
         let c = eng.c;
-        for f in self.fired.iter().filter(|f| !f.env.is_empty()) {
+        self.fired.iter().filter(|f| !f.env.is_empty()).find_map(|f| {
             let r = &c.rules[f.rule];
             let broken = r.full.steps.iter().any(|s| match s {
                 Step::Exists { negated: true, kind, plan, .. } if *kind == AttrKind::Cyclic || (self.stable && *kind == AttrKind::Partial) => {
@@ -239,24 +285,20 @@ impl Search<'_, '_> {
                 }
                 _ => false,
             });
-            if broken {
-                self.stats.rejected_by_persistence += 1;
-                return true;
+            broken.then_some(f.rule)
+        })
+    }
+
+    /// Adds an event to the trace, if there is one and it has room.
+    fn record(&mut self, event: impl FnOnce(usize) -> TraceEvent) {
+        let depth = self.fired.len();
+        if let Some(t) = &mut self.trace {
+            if t.events.len() < TRACE_LIMIT {
+                t.events.push(event(depth));
+            } else {
+                t.truncated = true;
             }
         }
-        if !eng.restrictions().is_empty() {
-            self.stats.rejected_by_restrictions += 1;
-            return true;
-        }
-        if self.model_keys.insert(self.model_key()) {
-            self.models.push(ModelView { relations: eng.views(false), answers: eng.answers() });
-            if self.models.len() >= eng.opts.max_models {
-                self.stats.complete = false;
-                self.stopped = Some(format!("search stopped after {} models (the limit)", self.models.len()));
-                return false;
-            }
-        }
-        true
     }
 
     /// The derived facts up to counter renumbering.

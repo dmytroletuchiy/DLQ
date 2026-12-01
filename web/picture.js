@@ -15,12 +15,28 @@
 //   // picture: seating at like dislike
 //       guests at tables, at(person, table), friends and foes joined; one
 //       seating (model) after another
+//   // picture: matching can_do assign
+//       two columns joined by can_do(a, b, cost?); a model's assign(a, b)
+//       drawn bold; one model after another
+//   // picture: pick cover ground
+//       a graph cover(a, b); the nodes of a model's ground(node) filled
+//   // picture: search [relation ..]
+//       the search itself: the facts it chooses, the tree of its choices,
+//       its models and dead ends (a search mode; the relations to list)
 //   // picture: spread edge dist
 //       a breadth-first search: dist(node, d) revealed ring by ring around
 //       the start over the graph edge(a, b)
+//   // picture: paths arc path minpath a
+//       shortest paths from a over arc(from, to, len): path(num, old, beg,
+//       end, len) step by step, a shorter path replacing a longer one, then
+//       the tree of the shortest (minpath)
 //   // picture: trees edge arc tree_cost best_cost root
 //       candidate spanning trees of edge(from, to, cost): each tree's
 //       arc(tree, from, to, cost) and its cost, then the cheapest
+//
+// colouring, seating, matching and pick can also play the search that found
+// the models: every choice, dead end and model in turn, beside the tree of
+// the search (the result's trace).
 //
 // A picture is a list of frames; the player moves a time t over them: at a
 // whole t it shows that frame, between two it animates the change.
@@ -204,19 +220,72 @@
     return new Map(nodes.map((v, i) => [v, [(pos[i][0] - x0) / (x1 - x0 || 1), (pos[i][1] - y0) / (y1 - y0 || 1)]]));
   }
 
-  function colouring(result, args) {
+  function colouring(result, args, opts = {}) {
     const [edgeName = 'border', colourName = 'colour'] = args;
     const first = relationsOf(result, 0);
     const edges = need(first, edgeName).rows.map((r) => [String(r[0]), String(r[1])]);
-    const models = result.search ? result.models.map((_, i) => relationsOf(result, i)) : [first];
     const nodes = [...new Set(edges.flat())];
+    const addNode = (v) => { if (!nodes.includes(v)) nodes.push(v); };
+    const colours = (facts) => new Map(facts.filter((f) => f.pred === colourName).map((f) => [String(f.row[0]), String(f.row[1])]));
+    let at = null;
+    const drawMap = (ctx, w, h, now, next, p, th) => {
+      at ??= layoutGraph(nodes, edges);
+      const r = Math.max(16, Math.min(46, Math.min(w, h) / (nodes.length + 2)));
+      const xy = placer(at, w, h, Math.max(r + 8, Math.min(w, h) * 0.12));
+      ctx.strokeStyle = th.muted;
+      ctx.lineWidth = 2.5;
+      for (const [a, b] of edges) {
+        const [ax, ay] = xy(a);
+        const [bx, by] = xy(b);
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+      }
+      const q = next ? ease(p) : 0;
+      for (const v of nodes) {
+        const [x, y] = xy(v);
+        const a = now.get(v);
+        const b = next ? next.get(v) : a;
+        const changing = q > 0 && a !== b;
+        const disc = (colour, k) => {
+          ctx.beginPath();
+          ctx.arc(x, y, r * k, 0, 2 * Math.PI);
+          ctx.fillStyle = colourOf(colour);
+          ctx.fill();
+        };
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, 2 * Math.PI);
+        ctx.fillStyle = th.panel;
+        ctx.fill();
+        if (a !== undefined) disc(a, changing && b === undefined ? 1 - q : 1);
+        if (changing && b !== undefined) disc(b, q);
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, 2 * Math.PI);
+        ctx.lineWidth = changing ? 4 : 2;
+        ctx.strokeStyle = changing ? th.fg : th.muted;
+        ctx.stroke();
+        // a long name in a smaller face, to stay inside its circle
+        haloText(ctx, v, x, y, Math.max(10, Math.round(Math.min(r * 0.36, (r * 1.8) / (v.length * 0.58)))), th, '600');
+      }
+    };
+
+    if (opts.film) {
+      for (const e of result.trace?.events ?? []) if (e.op === 'fire' && e.pred === colourName) addNode(String(e.row[0]));
+      return film(result, {
+        state: colours,
+        draw: drawMap,
+        describe: (f) => (f.pred === colourName ? `${f.row[0]} takes ${f.row[1]}` : null),
+      });
+    }
+
+    const models = result.search ? result.models.map((_, i) => relationsOf(result, i)) : [first];
     // each model's colours, in the order the evaluation derived them
     const runs = models.map((rels) => {
       const c = need(rels, colourName);
       return c.rows.map((row, i) => ({ node: String(row[0]), colour: String(row[1]), step: c.steps ? c.steps[i] : i })).sort((a, b) => a.step - b.step);
     });
-    for (const run of runs) for (const x of run) if (!nodes.includes(x.node)) nodes.push(x.node);
-    const at = layoutGraph(nodes, edges);
+    for (const run of runs) for (const x of run) addNode(x.node);
     // frames: for each model, the empty map, then one more region coloured per frame
     const frames = [];
     runs.forEach((run, m) => {
@@ -224,6 +293,7 @@
     });
     if (!frames.length) frames.push({ m: -1, k: 0 });
     const label = result.search ? (m) => `Model ${m + 1} of ${runs.length}` : () => 'The model';
+    const shownAt = (f) => new Map((f.m >= 0 ? runs[f.m].slice(0, f.k) : []).map((x) => [x.node, x.colour]));
 
     const caption = (i) => {
       const f = frames[i];
@@ -237,54 +307,8 @@
     function draw(ctx, w, h, i, p, th) {
       const f = frames[i];
       const next = frames[i + 1];
-      const growing = p > 0 && next && next.m === f.m && next.k === f.k + 1 ? runs[f.m][f.k] : null;
-      const shown = new Map((f.m >= 0 ? runs[f.m].slice(0, f.k) : []).map((x) => [x.node, x.colour]));
-      const pad = Math.min(w, h) * 0.14;
-      const r = Math.max(22, Math.min(46, Math.min(w, h) / (nodes.length + 2)));
-      const xy = (v) => {
-        const [u, t] = at.get(v);
-        return [pad + u * (w - 2 * pad), pad * 0.8 + t * (h - 2.2 * pad)];
-      };
-      ctx.strokeStyle = th.muted;
-      ctx.lineWidth = 2.5;
-      for (const [a, b] of edges) {
-        const [ax, ay] = xy(a);
-        const [bx, by] = xy(b);
-        ctx.beginPath();
-        ctx.moveTo(ax, ay);
-        ctx.lineTo(bx, by);
-        ctx.stroke();
-      }
-      for (const v of nodes) {
-        const [x, y] = xy(v);
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, 2 * Math.PI);
-        ctx.fillStyle = th.panel;
-        ctx.fill();
-        if (shown.has(v)) {
-          ctx.fillStyle = colourOf(shown.get(v));
-          ctx.fill();
-        } else if (growing && growing.node === v) {
-          ctx.beginPath();
-          ctx.arc(x, y, r * ease(p), 0, 2 * Math.PI);
-          ctx.fillStyle = colourOf(growing.colour);
-          ctx.fill();
-        }
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, 2 * Math.PI);
-        ctx.lineWidth = growing && growing.node === v ? 4 : 2;
-        ctx.strokeStyle = growing && growing.node === v ? th.fg : th.muted;
-        ctx.stroke();
-        ctx.font = `600 ${Math.max(12, Math.round(r * 0.36))}px system-ui, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = th.panel;
-        ctx.strokeText(v, x, y);
-        ctx.fillStyle = th.fg;
-        ctx.fillText(v, x, y);
-        ctx.textBaseline = 'alphabetic';
-      }
+      const grows = p > 0 && next && next.m === f.m && next.k === f.k + 1;
+      drawMap(ctx, w, h, shownAt(f), grows ? shownAt(next) : null, p, th);
     }
 
     return { frames: frames.length, caption, draw };
@@ -426,7 +450,7 @@
 
   // ---- seating at tables ----
 
-  function seating(result, args) {
+  function seating(result, args, opts = {}) {
     const [atName = 'at', likeName = 'like', dislikeName = 'dislike'] = args;
     const models = result.search ? result.models.map((_, i) => relationsOf(result, i)) : [relationsOf(result, 0)];
     const seatings = models.map((rels) => new Map(need(rels, atName).rows.map((r) => [String(r[0]), String(r[1])])));
@@ -434,30 +458,33 @@
     const pairs = (name) => (first.find((x) => x.name === name)?.rows ?? []).map((r) => [String(r[0]), String(r[1])]);
     const likes = pairs(likeName);
     const dislikes = pairs(dislikeName);
-    const people = [...new Set(seatings.flatMap((s) => [...s.keys()]))].sort();
-    const tables = [...new Set(seatings.flatMap((s) => [...s.values()]))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const fired = opts.film ? (result.trace?.events ?? []).filter((e) => e.op === 'fire' && e.pred === atName).map((e) => [String(e.row[0]), String(e.row[1])]) : [];
+    const people = [...new Set([...seatings.flatMap((s) => [...s.keys()]), ...likes.flat(), ...dislikes.flat(), ...fired.map((x) => x[0])])].sort();
+    const tables = [...new Set([...seatings.flatMap((s) => [...s.values()]), ...fired.map((x) => x[1])])]
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     const seats = Math.max(1, ...seatings.flatMap((s) => tables.map((t) => [...s.values()].filter((x) => x === t).length)));
-    const frames = Math.max(1, seatings.length);
-    const caption = (i) => (!seatings.length
-      ? 'No seating was found'
-      : `${result.search ? `Seating ${i + 1} of ${seatings.length}` : 'The seating'}: ${tables.map((t) => `table ${t}: ${people.filter((x) => seatings[i].get(x) === t).join(', ')}`).join(' · ')}`);
 
-    function draw(ctx, w, h, i, p, th) {
-      if (!seatings.length) return;
+    function drawSeats(ctx, w, h, now, next, p, th) {
+      if (!tables.length) return;
       const cols = tables.length;
-      const R = Math.min((w / cols) * 0.26, h * 0.24);
-      const centre = (t) => [(w / cols) * (tables.indexOf(t) + 0.5), h * 0.5];
+      const R = Math.min((w / cols) * 0.26, h * 0.22);
+      const centre = (t) => [(w / cols) * (tables.indexOf(t) + 0.5), h * 0.44];
+      const pr = Math.max(14, Math.min(30, R * 0.34));
       const spot = (s, person) => {
         const t = s.get(person);
-        if (t === undefined) return [w / 2, h * 0.95];
+        if (t === undefined) {
+          // waiting in a row below the tables
+          const waiting = people.filter((x) => !s.has(x));
+          const k = waiting.indexOf(person);
+          const gap = Math.min(pr * 2.6, (w - 2 * pr) / Math.max(1, waiting.length));
+          return [w / 2 + (k - (waiting.length - 1) / 2) * gap, h - pr - 4];
+        }
         const mates = people.filter((x) => s.get(x) === t);
         const k = mates.indexOf(person);
         const a = -Math.PI / 2 + (2 * Math.PI * k) / Math.max(seats, mates.length);
         const [cx, cy] = centre(t);
         return [cx + Math.cos(a) * R * 1.55, cy + Math.sin(a) * R * 1.55];
       };
-      const now = seatings[i];
-      const next = seatings[i + 1];
       const q = next ? ease(p) : 0;
       const pos = new Map(people.map((x) => {
         const a = spot(now, x);
@@ -473,13 +500,355 @@
         ctx.fill();
         haloText(ctx, `table ${t}`, cx, cy, Math.max(12, Math.round(R * 0.22)), th, '600', th.muted);
       }
-      const pr = Math.max(16, Math.min(30, R * 0.34));
-      for (const [a, b] of likes) if (pos.has(a) && pos.has(b)) link(ctx, pos.get(a), pos.get(b), pr, '#30a46c', 2.5, false);
-      for (const [a, b] of dislikes) if (pos.has(a) && pos.has(b)) link(ctx, pos.get(a), pos.get(b), pr, '#e5484d', 1.5, false, [5, 5]);
-      for (const x of people) node(ctx, ...pos.get(x), pr, x, th, th.panel);
+      // friends and foes are joined once both sit down
+      const seated = (x) => now.has(x) || (next !== null && next.has(x));
+      const both = (a, b) => pos.has(a) && pos.has(b) && seated(a) && seated(b);
+      for (const [a, b] of likes) if (both(a, b)) link(ctx, pos.get(a), pos.get(b), pr, '#30a46c', 2.5, false);
+      for (const [a, b] of dislikes) if (both(a, b)) link(ctx, pos.get(a), pos.get(b), pr, '#e5484d', 1.5, false, [5, 5]);
+      for (const x of people) node(ctx, ...pos.get(x), pr, x, th, seated(x) ? th.panel : th.line);
+    }
+
+    if (opts.film) {
+      return film(result, {
+        state: (facts) => new Map(facts.filter((f) => f.pred === atName).map((f) => [String(f.row[0]), String(f.row[1])])),
+        draw: drawSeats,
+        describe: (f) => (f.pred === atName ? `${f.row[0]} sits at table ${f.row[1]}` : null),
+      });
+    }
+
+    const frames = Math.max(1, seatings.length);
+    const caption = (i) => (!seatings.length
+      ? 'No seating was found'
+      : `${result.search ? `Seating ${i + 1} of ${seatings.length}` : 'The seating'}: ${tables.map((t) => `table ${t}: ${people.filter((x) => seatings[i].get(x) === t).join(', ')}`).join(' · ')}`);
+
+    function draw(ctx, w, h, i, p, th) {
+      if (!seatings.length) return;
+      drawSeats(ctx, w, h, seatings[i], seatings[i + 1] ?? null, p, th);
     }
 
     return { frames, caption, draw };
+  }
+
+  // ---- pairs: who does what ----
+
+  // Two columns joined by allowed(a, b, cost?): the pairs chosen(a, b) a
+  // model makes are drawn bold.
+  function matching(result, args, opts = {}) {
+    const [allowedName = 'can_do', chosenName = 'assign'] = args;
+    const first = relationsOf(result, 0);
+    const allowed = need(first, allowedName).rows.map((r) => [String(r[0]), String(r[1]), r[2]]);
+    const left = [...new Set(allowed.map((x) => x[0]))];
+    const right = [...new Set(allowed.map((x) => x[1]))];
+    const key = (a, b) => `${a} → ${b}`;
+    const pairsOf = (rows) => new Set(rows.map((r) => key(r[0], r[1])));
+
+    function drawPairs(ctx, w, h, now, next, p, th) {
+      const rows = Math.max(left.length, right.length);
+      const r = Math.max(14, Math.min(30, h / (rows * 2.8)));
+      const yOf = (k, n) => h * 0.06 + ((k + 0.5) * (h * 0.88)) / n;
+      const L = new Map(left.map((v, k) => [v, [w * 0.22, yOf(k, left.length)]]));
+      const R = new Map(right.map((v, k) => [v, [w * 0.78, yOf(k, right.length)]]));
+      const q = next ? ease(p) : 0;
+      const shown = q > 0.5 ? next : now;
+      for (const [a, b, cost] of allowed) {
+        const was = now.has(key(a, b));
+        const will = next ? next.has(key(a, b)) : was;
+        const on = was ? (will ? 1 : 1 - q) : will ? q : 0;
+        const mid = link(ctx, L.get(a), R.get(b), r, on > 0 ? '#30a46c' : th.muted, on > 0 ? 1.3 + 3.5 * on : 1.3, false, on > 0 ? null : [5, 5]);
+        if (cost !== undefined) haloText(ctx, String(cost), mid[0], mid[1], 13, th, '700', on > 0.5 ? '#30a46c' : th.muted);
+      }
+      const busy = (v, side) => [...shown].some((k) => k.split(' → ')[side] === v);
+      for (const v of left) node(ctx, ...L.get(v), r, v, th, busy(v, 0) ? th.line : th.panel);
+      for (const v of right) node(ctx, ...R.get(v), r, v, th, busy(v, 1) ? th.line : th.panel);
+    }
+
+    if (opts.film) {
+      return film(result, {
+        state: (facts) => pairsOf(facts.filter((f) => f.pred === chosenName).map((f) => f.row)),
+        draw: drawPairs,
+        describe: (f) => (f.pred === chosenName ? `${f.row[0]} takes ${f.row[1]}` : null),
+      });
+    }
+
+    const models = result.search ? result.models.map((_, i) => relationsOf(result, i)) : [first];
+    const chosen = models.map((rels) => pairsOf(need(rels, chosenName).rows));
+    const caption = (i) => (chosen.length
+      ? `${result.search ? `Model ${i + 1} of ${chosen.length}` : 'The model'}: ${[...chosen[i]].join(', ') || 'no pairs'}`
+      : 'No model was found');
+    return {
+      frames: Math.max(1, chosen.length),
+      caption,
+      draw: (ctx, w, h, i, p, th) => drawPairs(ctx, w, h, chosen[i] ?? new Set(), chosen[i + 1] ?? null, p, th),
+    };
+  }
+
+  // ---- points picked on a graph ----
+
+  // The nodes of a graph edge(a, b); a model's picked(node, ..) are filled.
+  function pick(result, args, opts = {}) {
+    const [edgeName = 'edge', pickedName = 'picked'] = args;
+    const first = relationsOf(result, 0);
+    const edges = need(first, edgeName).rows.map((r) => [String(r[0]), String(r[1])]);
+    const nodes = [...new Set(edges.flat())];
+    // a symmetric relation is drawn as one line per pair
+    const lines = edges.filter(([a, b]) => a < b || !edges.some(([x, y]) => x === b && y === a));
+    let at = null;
+    const pickedOf = (rows) => new Set(rows.map((r) => String(r[0])));
+
+    function drawPicked(ctx, w, h, now, next, p, th) {
+      at ??= layoutGraph(nodes, lines);
+      const r = Math.max(16, Math.min(36, Math.min(w, h) / (nodes.length + 3)));
+      const xy = placer(at, w, h, Math.max(r + 8, Math.min(w, h) * 0.12));
+      for (const [a, b] of lines) link(ctx, xy(a), xy(b), r, th.muted, 2, false);
+      const q = next ? ease(p) : 0;
+      for (const v of nodes) {
+        const was = now.has(v);
+        const will = next ? next.has(v) : was;
+        const k = was ? (will ? 1 : 1 - q) : will ? q : 0;
+        node(ctx, ...xy(v), r, '', th, th.panel, was !== will && q > 0);
+        if (k > 0) {
+          ctx.beginPath();
+          ctx.arc(...xy(v), r * k, 0, 2 * Math.PI);
+          ctx.fillStyle = '#3e63dd';
+          ctx.fill();
+        }
+        haloText(ctx, v, ...xy(v), Math.max(11, Math.round(r * 0.5)), th, '600');
+      }
+    }
+
+    if (opts.film) {
+      return film(result, {
+        state: (facts) => pickedOf(facts.filter((f) => f.pred === pickedName).map((f) => f.row)),
+        draw: drawPicked,
+        describe: (f) => (f.pred === pickedName ? `${f.row[0]} is picked` : null),
+      });
+    }
+
+    const models = result.search ? result.models.map((_, i) => relationsOf(result, i)) : [first];
+    const picked = models.map((rels) => pickedOf(need(rels, pickedName).rows));
+    return {
+      frames: Math.max(1, picked.length),
+      caption: (i) => (picked.length
+        ? `${result.search ? `Model ${i + 1} of ${picked.length}` : 'The model'}: ${[...picked[i]].join(', ') || 'nothing'} picked`
+        : 'No model was found'),
+      draw: (ctx, w, h, i, p, th) => drawPicked(ctx, w, h, picked[i] ?? new Set(), picked[i + 1] ?? null, p, th),
+    };
+  }
+
+  // ---- the search as a film ----
+
+  // The search's trace (result.trace) as a tree: each choice a node, each
+  // order's end a leaf - a model, or a dead end. A state the search reached
+  // before by another order is left out, as the search leaves it. The frames
+  // follow the search: one choice or one end per frame, the problem drawn as
+  // it stands on the left (above, when narrow), the tree growing beside it.
+  // kind: { state(facts) -> what draw takes, draw(ctx, w, h, now, next, p, th),
+  //         describe(fact) -> a caption, or null for a fact of another relation }
+  function film(result, kind) {
+    const trace = result.trace;
+    if (!trace || !trace.events.length) throw new Error('the search left no trace: run the program in a search mode');
+    const nodes = [{ parent: -1, depth: 0, fact: null, kids: [], end: null }];
+    const path = [0];
+    const frames = [{ node: 0, event: null }];
+    for (const e of trace.events) {
+      if (e.op === 'fire') {
+        const parent = path[e.depth - 1] ?? 0;
+        const id = nodes.length;
+        nodes.push({ parent, depth: e.depth, fact: { pred: e.pred, row: e.row }, kids: [], end: null });
+        nodes[parent].kids.push(id);
+        path[e.depth] = id;
+        path.length = e.depth + 1;
+        frames.push({ node: id, event: e });
+      } else if (e.op === 'seen') {
+        const id = path[e.depth];
+        if (!id) continue;
+        const kids = nodes[nodes[id].parent].kids;
+        kids.splice(kids.indexOf(id), 1);
+        nodes[id].gone = true;
+        if (frames[frames.length - 1].node === id) frames.pop();
+      } else {
+        const id = path[e.depth] ?? 0;
+        nodes[id].end = e;
+        frames.push({ node: id, event: e });
+      }
+    }
+    frames.forEach((f, i) => { if (nodes[f.node].born === undefined) nodes[f.node].born = i; });
+    // a choice whose every next state was explored before, by another order
+    nodes.forEach((n, id) => { n.joins = id > 0 && !n.gone && !n.end && !n.kids.length; });
+    // the tidy layout: leaves left to right in the search's order, a parent over its children
+    let slots = 0;
+    let depth = 1;
+    const place = (id) => {
+      const n = nodes[id];
+      depth = Math.max(depth, n.depth);
+      if (!n.kids.length) {
+        n.x = slots++;
+        return;
+      }
+      n.kids.forEach(place);
+      n.x = (nodes[n.kids[0]].x + nodes[n.kids[n.kids.length - 1]].x) / 2;
+    };
+    place(0);
+    // the tally at each frame
+    let models = 0;
+    let dead = 0;
+    let joins = 0;
+    const tally = frames.map((f) => {
+      const op = f.event?.op;
+      if (op === 'model' && f.event.new) models++;
+      if (op === 'restriction' || op === 'persistence') dead++;
+      if (op === 'fire' && nodes[f.node].joins) joins++;
+      return { models, dead, joins };
+    });
+    const states = new Map();
+    const stateAt = (i) => {
+      if (!states.has(i)) {
+        const facts = [];
+        for (let id = frames[i].node; id > 0; id = nodes[id].parent) facts.unshift(nodes[id].fact);
+        states.set(i, kind.state(facts));
+      }
+      return states.get(i);
+    };
+    const factText = (f) => kind.describe(f) ?? `${f.pred}(${f.row.join(', ')})`;
+    const ruleLabel = (k) => result.rules?.[k]?.label ?? `rule ${k + 1}`;
+
+    const caption = (i) => {
+      const e = frames[i].event;
+      const last = i === frames.length - 1;
+      let text;
+      if (!e) text = 'The search starts: nothing is chosen yet';
+      else if (e.op === 'fire') text = `Try: ${factText(nodes[frames[i].node].fact)}${nodes[frames[i].node].joins ? ' — every way on was explored before' : ''}`;
+      else if (e.op === 'model') text = e.new ? `Model ${e.index + 1} found` : `Model ${e.index + 1} again, by another order`;
+      else if (e.op === 'restriction') text = `Dead end: ${e.message} — back up`;
+      else text = `Dead end: ${ruleLabel(e.rule)} relied on a ~[..] that no longer holds — back up`;
+      if (last) text += trace.truncated ? ' · the film stops here; the search went on' : ` · search done: ${tally[i].models} model${tally[i].models === 1 ? '' : 's'}, ${tally[i].dead} dead end${tally[i].dead === 1 ? '' : 's'}`;
+      return text;
+    };
+
+    const GOOD = '#30a46c';
+    const BAD = '#e5484d';
+    const endColour = (n, th) => (!n.end ? th.muted : n.end.op === 'model' ? (n.end.new ? GOOD : '#8fd1ad') : BAD);
+
+    function drawTree(ctx, w, h, i, p, th) {
+      const pad = 14;
+      const top = 30;
+      const sx = (w - 2 * pad) / Math.max(1, slots - 1 || 1);
+      const sy = (h - top - pad) / Math.max(1, depth);
+      const xy = (n) => [slots > 1 ? pad + n.x * sx : w / 2, top + n.depth * sy];
+      const r = Math.max(2.4, Math.min(7, sx * 0.42, sy * 0.2));
+      const shown = (n) => !n.gone && n.born !== undefined && (n.born <= i || (p > 0 && n.born === i + 1));
+      const alpha = (n) => (n.born === i + 1 ? ease(p) : 1);
+      // the current path
+      const onPath = new Set();
+      for (let id = frames[i].node; id >= 0; id = nodes[id].parent) onPath.add(id);
+      ctx.lineCap = 'round';
+      nodes.forEach((n, id) => {
+        if (n.parent < 0 || !shown(n)) return;
+        const [x, y] = xy(n);
+        const [px, py] = xy(nodes[n.parent]);
+        ctx.globalAlpha = alpha(n) * (onPath.has(id) ? 1 : 0.55);
+        ctx.strokeStyle = onPath.has(id) ? th.accent : th.muted;
+        ctx.lineWidth = onPath.has(id) ? Math.max(2.5, r * 0.7) : Math.max(1, r * 0.35);
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+      });
+      nodes.forEach((n, id) => {
+        if (!shown(n)) return;
+        const [x, y] = xy(n);
+        ctx.globalAlpha = alpha(n);
+        ctx.beginPath();
+        ctx.arc(x, y, n.end ? r * 1.25 : r * 0.8, 0, 2 * Math.PI);
+        ctx.fillStyle = n.end && n.born <= i ? endColour(n, th) : onPath.has(id) ? th.accent : th.muted;
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+      const cur = nodes[frames[i].node];
+      const [cx, cy] = xy(cur);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 1.25 + 4, 0, 2 * Math.PI);
+      ctx.strokeStyle = th.fg;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // the tally
+      ctx.font = '600 13px system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      const t = tally[i];
+      const parts = [[`models ${t.models}`, GOOD], [`dead ends ${t.dead}`, BAD]];
+      if (t.joins) parts.push([`explored before ${t.joins}`, th.muted]);
+      let x = pad;
+      for (const [text, colour] of parts) {
+        ctx.beginPath();
+        ctx.arc(x + 5, 14, 5, 0, 2 * Math.PI);
+        ctx.fillStyle = colour;
+        ctx.fill();
+        ctx.fillStyle = th.fg;
+        ctx.fillText(text, x + 14, 14);
+        x += 22 + ctx.measureText(text).width;
+      }
+      ctx.textBaseline = 'alphabetic';
+    }
+
+    function draw(ctx, w, h, i, p, th) {
+      const wide = w >= h * 1.15;
+      const [sw, sh] = wide ? [Math.round(w * 0.58), h] : [w, Math.round(h * 0.6)];
+      const next = p > 0 && i + 1 < frames.length ? stateAt(i + 1) : null;
+      ctx.save();
+      kind.draw(ctx, sw, sh, stateAt(i), next, p, th);
+      ctx.restore();
+      // an order's end: the problem framed green (a model) or red (a dead end)
+      const e = frames[i].event;
+      if (e && e.op !== 'fire') {
+        ctx.strokeStyle = e.op === 'model' ? GOOD : BAD;
+        ctx.lineWidth = 5;
+        ctx.globalAlpha = 1 - p;
+        roundRect(ctx, 6, 6, sw - 12, sh - 12, 12);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      ctx.save();
+      ctx.translate(wide ? sw : 0, wide ? 0 : sh);
+      ctx.strokeStyle = th.line;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      if (wide) { ctx.moveTo(0.5, 12); ctx.lineTo(0.5, h - 12); } else { ctx.moveTo(12, 0.5); ctx.lineTo(w - 12, 0.5); }
+      ctx.stroke();
+      drawTree(ctx, wide ? w - sw : w, wide ? h : h - sh, i, p, th);
+      ctx.restore();
+    }
+
+    // a long search plays faster: about a minute and a half at most
+    return { frames: frames.length, frameMs: Math.max(110, Math.min(420, 90000 / frames.length)), caption, draw };
+  }
+
+  // The search alone: the facts chosen so far, listed, beside the tree.
+  function search(result, args) {
+    const only = new Set(args);
+    return film(result, {
+      state: (facts) => facts.filter((f) => !only.size || only.has(f.pred)),
+      draw(ctx, w, h, now, next, p, th) {
+        const keyOf = (f) => `${f.pred}(${f.row.join(', ')})`;
+        const was = new Set(now.map(keyOf));
+        const rows = [...now];
+        if (next) for (const f of next) if (!was.has(keyOf(f))) rows.push(f);
+        const will = next ? new Set(next.map(keyOf)) : was;
+        const size = Math.max(12, Math.min(22, (h - 40) / Math.max(8, rows.length) / 1.5));
+        ctx.font = `${size}px ${getComputedStyle(document.documentElement).getPropertyValue('--mono') || 'monospace'}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        rows.forEach((f, k) => {
+          const key = keyOf(f);
+          ctx.globalAlpha = !was.has(key) ? ease(p) : !will.has(key) ? 1 - ease(p) : 1;
+          ctx.fillStyle = colourOf(f.pred);
+          ctx.fillText(key, 24, 28 + k * size * 1.5, w - 36);
+        });
+        ctx.globalAlpha = 1;
+        ctx.textBaseline = 'alphabetic';
+      },
+      describe: () => null,
+    });
   }
 
   // ---- a breadth-first search, ring by ring ----
@@ -571,6 +940,87 @@
     return { frames, caption, draw };
   }
 
+  // ---- shortest paths, step by step ----
+
+  // arc(from, to, len) a weighted directed graph; path(num, old, beg, end,
+  // len) numbers each path and points at the path it extends; minpath the
+  // shortest ones. Drawn from one start: each step the paths found from it,
+  // a shorter one replacing a longer, then the tree of the shortest.
+  function paths(result, args) {
+    const [arcName = 'arc', pathName = 'path', minName = 'minpath', startArg] = args;
+    const rels = relationsOf(result, 0);
+    const arcs = need(rels, arcName).rows.map((r) => ({ a: String(r[0]), b: String(r[1]), len: r[r.length - 1] }));
+    const pathRel = need(rels, pathName);
+    const nodes = [...new Set(arcs.flatMap((e) => [e.a, e.b]))];
+    const start = startArg ?? nodes[0];
+    if (!nodes.includes(start)) throw new Error(`'${start}' is not a node of ${arcName}`);
+    const byNum = new Map();
+    const found = [];
+    pathRel.rows.forEach((r, k) => {
+      const p = { num: r[0], old: r[1], beg: String(r[2]), end: String(r[3]), len: r[r.length - 1], step: pathRel.steps ? pathRel.steps[k] : k };
+      byNum.set(p.num, p);
+      if (p.beg === start) found.push(p);
+    });
+    const via = (p) => byNum.get(p.old)?.end; // the node a path came from
+    const steps = [...new Set(found.map((p) => p.step))].sort((x, y) => x - y);
+    const min = rels.find((x) => x.name === minName);
+    const shortest = min ? min.rows.filter((r) => String(r[2]) === start).map((r) => byNum.get(r[0])).filter(Boolean) : [];
+    const frames = steps.length + (shortest.length ? 1 : 0);
+    const at = layoutGraph(nodes, arcs.map((e) => [e.a, e.b]));
+
+    // what is known at frame i: each node's best path so far, the paths of this step
+    const known = (i) => {
+      const final = i >= steps.length;
+      const upTo = steps[Math.min(i, steps.length - 1)];
+      const seen = found.filter((p) => p.step <= upTo);
+      const best = new Map();
+      for (const p of final ? shortest : seen) if (!best.has(p.end) || p.len < best.get(p.end).len) best.set(p.end, p);
+      return { seen, best, fresh: final ? [] : found.filter((p) => p.step === upTo), final };
+    };
+
+    const caption = (i) => {
+      const k = known(i);
+      if (k.final) return `The shortest paths from ${start}: ${[...k.best.values()].filter((p) => p.end !== start).map((p) => `${p.end} ${p.len}`).join(', ')}`;
+      if (i === 0) return `Start at ${start}: distance 0`;
+      const words = k.fresh.map((p) => {
+        const before = found.filter((q) => q.end === p.end && q.step < p.step).sort((x, y) => x.len - y.len)[0];
+        return `${p.end} at ${p.len} via ${via(p)}${before ? ` (was ${before.len})` : ''}`;
+      });
+      return `Step ${i}: ${words.join(' · ')}`;
+    };
+
+    function draw(ctx, w, h, i, p, th) {
+      const r = Math.max(18, Math.min(30, Math.min(w, h) / (nodes.length * 2.2)));
+      const xy = placer(at, w, h, Math.max(r * 1.7 + 6, Math.min(w, h) * 0.12));
+      const now = known(i);
+      const next = p > 0 && i + 1 < frames ? known(i + 1) : null;
+      const q = next ? ease(p) : 0;
+      const routes = (k) => new Set([...k.best.values()].filter((x) => x.end !== start).map((x) => `${via(x)}>${x.end}`));
+      const tried = new Set(now.seen.map((x) => `${via(x)}>${x.end}`));
+      const inTree = routes(now);
+      const willTree = next ? routes(next) : inTree;
+      const green = '#30a46c';
+      const tree = now.final ? green : th.accent;
+      for (const e of arcs) {
+        const key = `${e.a}>${e.b}`;
+        const on = inTree.has(key) ? (willTree.has(key) ? 1 : 1 - q) : willTree.has(key) ? q : 0;
+        const colour = on > 0.5 ? (next?.final ? green : tree) : tried.has(key) ? th.muted : th.line;
+        const mid = link(ctx, xy(e.a), xy(e.b), r, colour, 1.3 + 3.2 * on, true, on > 0 || tried.has(key) ? null : [5, 5]);
+        haloText(ctx, String(e.len), mid[0], mid[1], 14, th, '700', on > 0.5 ? colour : th.muted);
+      }
+      for (const v of nodes) {
+        const [x, y] = xy(v);
+        const d = now.best.get(v);
+        const dn = next?.best.get(v);
+        node(ctx, x, y, r, v, th, d || (dn && q > 0.5) ? th.line : th.panel, v === start);
+        const shown = q > 0.5 && dn ? dn : d;
+        if (shown) haloText(ctx, String(shown.len), x + r * 0.95, y - r * 0.95, Math.round(r * 0.62), th, '700', now.final || next?.final ? green : th.accent);
+      }
+    }
+
+    return { frames: Math.max(1, frames), caption, draw };
+  }
+
   // ---- candidate trees and the cheapest ----
 
   function trees(result, args) {
@@ -615,7 +1065,9 @@
     return { frames, caption, draw };
   }
 
-  const KINDS = { towers, colouring, stacks, seating, spread, trees };
+  const KINDS = { towers, colouring, stacks, seating, matching, pick, spread, paths, trees, search };
+  // the kinds that can also play the search that found the models
+  const FILMS = new Set(['colouring', 'seating', 'matching', 'pick']);
 
   // ---- the public face ----
 
@@ -626,13 +1078,21 @@
     return { kind: m[1].toLowerCase(), args: m[2].trim().split(/\s+/).filter(Boolean) };
   }
 
-  /** A picture of the result: { frames, caption(i), draw(ctx, w, h, i, p, theme) } or { error }. */
-  function build(spec, result) {
+  /** Can this picture also play the search (the result has a trace)? */
+  function canFilm(spec, result) {
+    return !!(spec && FILMS.has(spec.kind) && result?.trace?.events?.length);
+  }
+
+  /**
+   * A picture of the result: { frames, frameMs?, caption(i), draw(ctx, w, h, i, p, theme) }
+   * or { error }. opts.film: play the search instead of the models.
+   */
+  function build(spec, result, opts = {}) {
     const make = KINDS[spec.kind];
     if (!make) return { error: `there is no picture '${spec.kind}' (there are: ${Object.keys(KINDS).join(', ')})` };
     if (!result || !result.ran) return { error: 'run the program to see its picture' };
     try {
-      return make(result, spec.args);
+      return make(result, spec.args, opts);
     } catch (e) {
       return { error: e.message };
     }
@@ -706,5 +1166,5 @@
     });
   }
 
-  window.DLQPicture = { parse, build, render, record, theme, kinds: Object.keys(KINDS) };
+  window.DLQPicture = { parse, build, canFilm, render, record, theme, kinds: Object.keys(KINDS) };
 })();

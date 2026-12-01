@@ -40,7 +40,8 @@ pub unsafe extern "C" fn dlq_free(ptr: *mut u8, len: usize) {
 
 /// Runs the program in `ptr[..len]`. `mode`: 0 compute, 1 check only,
 /// 2 search, 3 stable search; plus 4 to include the SQL export, plus 8 to
-/// only analyse (in the chosen mode), plus 16 to include the program graphs.
+/// only analyse (in the chosen mode), plus 16 to include the program graphs,
+/// plus 32 to include the search's trace (the order it went in).
 /// Returns the length of the JSON outcome, readable at `dlq_out_ptr()`.
 ///
 /// # Safety
@@ -60,6 +61,7 @@ pub unsafe extern "C" fn dlq_run(ptr: *const u8, len: usize, mode: u32, max_step
         max_steps: if max_steps > 0 { max_steps } else { defaults.max_steps },
         data: DATA.with(|d| d.borrow().clone()),
         graphs: mode & 16 != 0,
+        trace: mode & 32 != 0,
         ..defaults
     };
     let outcome = run(&src, &opts);

@@ -3,7 +3,7 @@
 use std::fmt::Write;
 
 use crate::diag::LineIndex;
-use crate::eval::{AnswerView, Outcome, RelationView};
+use crate::eval::{AnswerView, Outcome, RelationView, SearchTrace, TraceEvent};
 use crate::graph::Rendered;
 use crate::value::Value;
 
@@ -56,6 +56,11 @@ pub fn to_json(src: &str, o: &Outcome, sql: Option<&str>) -> String {
         }
         None => s.push_str("null"),
     }
+    s.push_str(",\"trace\":");
+    match &o.trace {
+        Some(t) => trace(&mut s, t),
+        None => s.push_str("null"),
+    }
     s.push_str(",\"rules\":[");
     for (i, r) in o.rules.iter().enumerate() {
         comma(&mut s, i);
@@ -97,6 +102,43 @@ pub fn graph(s: &mut String, g: &Rendered) {
                 let _ = write!(s, ",\"line\":{l},\"col\":{c}}}");
             }
             None => s.push('}'),
+        }
+    }
+    s.push_str("]}");
+}
+
+/// The search's film: `{truncated, events: [{op, depth, ..}]}`, an event being
+/// `fire` (pred, row), `seen`, `model` (index, new), `restriction` (message)
+/// or `persistence` (rule).
+fn trace(s: &mut String, t: &SearchTrace) {
+    let _ = write!(s, "{{\"truncated\":{},\"events\":[", t.truncated);
+    for (i, e) in t.events.iter().enumerate() {
+        comma(s, i);
+        match e {
+            TraceEvent::Fire { depth, pred, row } => {
+                let _ = write!(s, "{{\"op\":\"fire\",\"depth\":{depth},\"pred\":");
+                string(s, pred);
+                s.push_str(",\"row\":[");
+                for (k, v) in row.iter().enumerate() {
+                    comma(s, k);
+                    value(s, v);
+                }
+                s.push_str("]}");
+            }
+            TraceEvent::Seen { depth } => {
+                let _ = write!(s, "{{\"op\":\"seen\",\"depth\":{depth}}}");
+            }
+            TraceEvent::Model { depth, index, new } => {
+                let _ = write!(s, "{{\"op\":\"model\",\"depth\":{depth},\"index\":{index},\"new\":{new}}}");
+            }
+            TraceEvent::Restriction { depth, message } => {
+                let _ = write!(s, "{{\"op\":\"restriction\",\"depth\":{depth},\"message\":");
+                string(s, message);
+                s.push('}');
+            }
+            TraceEvent::Persistence { depth, rule } => {
+                let _ = write!(s, "{{\"op\":\"persistence\",\"depth\":{depth},\"rule\":{rule}}}");
+            }
         }
     }
     s.push_str("]}");

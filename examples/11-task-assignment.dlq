@@ -1,4 +1,5 @@
 // mode: search
+// picture: matching can_do assign
 // Assign tasks to workers: each worker takes at most one task and each task
 // goes to at most one worker, among the pairs that are allowed. The rule
 // negates its own head, so model search explores the choices: every model is

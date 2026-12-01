@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <!-- maximum-scale: iOS would otherwise zoom the page each time the editor takes focus -->
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>DLQ IDE</title>
+<title>DLQ IDE — Quantified Datalog in the browser</title>
+<meta name="description" content="Write and run Datalog programs in the browser: DLQ, a deductive database language with quantifier expressions, counters, aggregates and model search. Graphs, derivations, pictures and video of the results.">
+<link rel="canonical" href="https://dlq-lang.org/ide/">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -95,6 +97,10 @@
         <button type="button" id="picNext" class="ghost" title="The next frame" aria-label="The next frame">&#9654;</button>
         <input type="range" id="picSlider" min="0" max="0" value="0" step="1" aria-label="Frame">
         <span id="picCount" class="graph-note"></span>
+        <select id="picShow" hidden title="Play the models, or the search that found them: its choices, dead ends and models">
+          <option value="models">The models</option>
+          <option value="film">How the search found them</option>
+        </select>
         <button type="button" id="picVideo" class="ghost" title="Record the animation as a video file">Video</button>
       </div>
       <div class="picture-wrap" id="pictureWrap"><canvas id="picCanvas"></canvas></div>

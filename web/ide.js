@@ -224,7 +224,8 @@
     const t0 = performance.now();
     let r;
     try {
-      r = await safeCall(src.value, modeCode() | 16);
+      // 16: the program graphs; 32: the search's trace, for the picture's film
+      r = await safeCall(src.value, modeCode() | 16 | 32);
     } catch (e) {
       setStatus(`engine error: ${e.message}`, true);
       return;
@@ -446,9 +447,12 @@
       if (view === 'picture') setView('model');
       return;
     }
-    const key = JSON.stringify(spec);
+    const canFilm = DLQPicture.canFilm(spec, lastResult);
+    $('picShow').hidden = !canFilm;
+    const film = canFilm && $('picShow').value === 'film';
+    const key = JSON.stringify([spec, film]);
     if (!pictureOf || pictureOf.result !== lastResult || pictureOf.key !== key) {
-      picture = DLQPicture.build(spec, lastResult);
+      picture = DLQPicture.build(spec, lastResult, { film });
       pictureOf = { result: lastResult, key };
       picT = 0;
       picPlaying = false;
@@ -505,7 +509,7 @@
     let last = performance.now();
     const tick = (now) => {
       if (!picPlaying) { drawPicture(); return; }
-      picT = Math.min(picture.frames - 1, picT + (now - last) / FRAME_MS);
+      picT = Math.min(picture.frames - 1, picT + (now - last) / (picture.frameMs ?? FRAME_MS));
       last = now;
       if (picT >= picture.frames - 1) picPlaying = false;
       drawPicture();
@@ -527,6 +531,10 @@
   $('picPrev').addEventListener('click', () => seekPicture(Math.ceil(picT) - 1));
   $('picNext').addEventListener('click', () => seekPicture(Math.floor(picT) + 1));
   $('picSlider').addEventListener('input', (e) => seekPicture(Number(e.target.value)));
+  $('picShow').addEventListener('change', () => {
+    picAutoplay = true;
+    refreshPicture();
+  });
   new ResizeObserver(() => { if (view === 'picture') drawPicture(); }).observe($('pictureWrap'));
   document.addEventListener('keydown', (e) => {
     if (view !== 'picture' || e.key !== ' ' || e.target.closest('textarea, input, select, button')) return;
@@ -539,7 +547,7 @@
     b.disabled = true;
     picPlaying = false;
     try {
-      const blob = await DLQPicture.record(picture, DLQPicture.theme(), FRAME_MS, (f) => { b.textContent = `Recording ${Math.round(f * 100)}%`; });
+      const blob = await DLQPicture.record(picture, DLQPicture.theme(), picture.frameMs ?? FRAME_MS, (f) => { b.textContent = `Recording ${Math.round(f * 100)}%`; });
       const name = examples[Number(select.value)]?.name ?? 'dlq-picture';
       download(`${name}.${blob.type.includes('mp4') ? 'mp4' : 'webm'}`, blob);
     } catch (e) {

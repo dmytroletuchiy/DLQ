@@ -4,7 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DLQ — Quantified Datalog</title>
-<meta name="description" content="DLQ is a deductive database language: Datalog with quantifier expressions, step-wise negation, counters and aggregates. Try it in the browser.">
+<meta name="description" content="DLQ (Quantified Datalog) is a deductive database language and Datalog engine: recursive rules with quantifier expressions, step-wise and stratified negation, counters, aggregates and model search for answer sets. Open source, in Rust; try it in the browser.">
+<meta name="keywords" content="Datalog, Datalog engine, deductive database, logic programming, answer set programming, stable models, stratified negation, recursive queries, aggregates, rule engine, knowledge representation, DLV, Rust, WebAssembly">
+<link rel="canonical" href="https://dlq-lang.org/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DLQ">
+<meta property="og:title" content="DLQ — Quantified Datalog">
+<meta property="og:description" content="A deductive database language: Datalog with quantifier expressions, counters, aggregates and model search. Try it in the browser.">
+<meta property="og:url" content="https://dlq-lang.org/">
+<meta property="og:image" content="https://dlq-lang.org/apple-touch-icon.png">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "DLQ — Quantified Datalog",
+  "alternateName": "DLQ",
+  "description": "A deductive database language and Datalog engine: recursive rules with quantifier expressions, step-wise and stratified negation, counters, aggregates and model search for answer sets.",
+  "url": "https://dlq-lang.org/",
+  "codeRepository": "https://github.com/dmytroletuchiy/DLQ",
+  "programmingLanguage": ["Rust", "Datalog"],
+  "runtimePlatform": "Web browser",
+  "keywords": "Datalog, Datalog engine, deductive database, logic programming, answer set programming, stable models, stratified negation, recursive queries, aggregates, rule engine, knowledge representation, DLV, Rust, WebAssembly",
+  "author": [{"@type": "Person", "name": "Dmytro Letuchiy"}, {"@type": "Person", "name": "Mykola Buslik"}]
+}
+</script>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -89,10 +113,12 @@
       <div class="card"><h3>Model search</h3>
         <p>Every order of deriving facts one at a time. It also runs programs that negate themselves
           inside a recursive cycle, which step-wise evaluation must reject; for programs without counters
-          the models it finds are the answer sets.</p></div>
+          the models it finds are the answer sets (stable models) of answer set programming, as DLV finds them.</p></div>
     </div>
     <p>The IDE draws the program as graphs — predicate dependencies, relations and rules, argument and
-      variable dependencies — and explains how each fact was derived.</p>
+      variable dependencies — and explains how each fact was derived. It plays a result as a picture: the
+      rings of the Towers of Hanoi moving, a map coloured, shortest paths found step by step, or the model
+      search itself, every choice, dead end and model in turn; and it records the picture as a video.</p>
   </section>
 
   <section id="background">

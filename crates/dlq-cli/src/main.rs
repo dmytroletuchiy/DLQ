@@ -20,6 +20,7 @@ const USAGE: &str = "usage: dlq <file.dlq> [options]
   --graphs DIR       write the program graphs and the derivation graph as .dot and .svg
   --all              print every relation even when the program has a goal
   --json             print the outcome as JSON
+  --trace            with --json and a search: include the order the search went in
   --max-steps N      steps per stratum (default 10000)
   --max-facts N      facts (default 1000000)
   --max-models N     models the search collects (default 50)
@@ -47,6 +48,7 @@ fn parse_args() -> Result<Option<Cli>, String> {
             "--search" => opts.mode = RunMode::Search,
             "--stable" => opts.mode = RunMode::SearchStable,
             "--json" => as_json = true,
+            "--trace" => opts.trace = true,
             "--all" => all = true,
             "--data" => opts.data.extend(load_data(Path::new(&value()?))?),
             "--export-sql" => export_sql = Some(value()?),

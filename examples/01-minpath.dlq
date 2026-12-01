@@ -1,3 +1,4 @@
+// picture: paths arc path minpath a
 // Minimal paths on a graph (dissertation, Appendix B).
 // path numbers each derived path with the counter type.
 // ~{ .. } is a partial attributive: "does not exist yet" (at this step);

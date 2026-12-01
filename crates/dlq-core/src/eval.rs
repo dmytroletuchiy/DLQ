@@ -55,6 +55,8 @@ pub struct Options {
     pub data: Vec<ExtTable>,
     /// Build the program graphs (dependency, relation-axiom, argument and variable graphs).
     pub graphs: bool,
+    /// Search: record the order the search went in (see [`SearchTrace`]).
+    pub trace: bool,
 }
 
 impl Default for Options {
@@ -69,6 +71,7 @@ impl Default for Options {
             analyze_only: false,
             data: Vec::new(),
             graphs: false,
+            trace: false,
         }
     }
 }
@@ -133,6 +136,30 @@ pub struct SearchStats {
     pub complete: bool,
 }
 
+/// What the search did, in order: the film of a search (`Options::trace`).
+#[derive(Clone, Debug, Default)]
+pub struct SearchTrace {
+    pub events: Vec<TraceEvent>,
+    /// The search went on past the events recorded.
+    pub truncated: bool,
+}
+
+/// `depth`: the facts fired by choice on the way to this point.
+#[derive(Clone, Debug)]
+pub enum TraceEvent {
+    /// A choice: a rule instance fired and derived this fact.
+    Fire { depth: usize, pred: String, row: Vec<Value> },
+    /// The state reached was explored before, by another order.
+    Seen { depth: usize },
+    /// The order ended in a model (`index` into the models); `new` is false
+    /// for a model another order found before.
+    Model { depth: usize, index: usize, new: bool },
+    /// The order ended in an outcome the restrictions reject (their messages, joined by `; `).
+    Restriction { depth: usize, message: String },
+    /// The order ended in an outcome where a `~[..]` this rule relied on no longer holds.
+    Persistence { depth: usize, rule: usize },
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Outcome {
     pub diagnostics: Vec<Diagnostic>,
@@ -149,6 +176,7 @@ pub struct Outcome {
     pub answers: Vec<AnswerView>,
     pub models: Vec<ModelView>,
     pub search: Option<SearchStats>,
+    pub trace: Option<SearchTrace>,
     /// The program's rules, numbered as in the graphs and in `from`.
     pub rules: Vec<RuleInfo>,
     /// When `Options::graphs`: the program graphs, laid out and as DOT.

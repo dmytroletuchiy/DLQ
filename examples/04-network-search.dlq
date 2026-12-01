@@ -1,4 +1,5 @@
 // mode: search
+// picture: pick cover ground
 // The monitoring network of Appendix G, stated as the text defines it:
 // "a point X is included in S if there is no point Y in S such that
 // cover(X, Y)". ground depends on its own negation, so the program is not

@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use dlq_core::diag::Severity;
 use dlq_core::value::Value;
-use dlq_core::{ExtTable, Options, Outcome, RunMode, data, run, sqlite};
+use dlq_core::{ExtTable, Options, Outcome, RunMode, TraceEvent, data, run, sqlite};
 
 fn exec(src: &str) -> Outcome {
     run(src, &Options::default())
@@ -385,4 +385,45 @@ fn search_stops_a_derivation_order_that_does_not_end() {
     let o = with(src, Options { mode: RunMode::Search, max_depth: 200, ..Options::default() });
     assert!(!o.search.as_ref().unwrap().complete);
     assert!(o.stopped.as_deref().is_some_and(|m| m.contains("does not converge")), "{:?}", o.stopped);
+}
+
+#[test]
+fn search_trace_tells_the_choices_and_how_each_order_ends() {
+    // The map colouring: every choice is a colour(region, colour) fact; each
+    // order ends in a model or in the restriction's dead end, or reaches a
+    // state another order explored. The trace replays to the models found.
+    let src = include_str!("../../../examples/10-map-colouring.dlq");
+    let o = with(src, Options { mode: RunMode::Search, trace: true, ..Options::default() });
+    let t = o.trace.as_ref().expect("a trace when asked");
+    assert!(!t.truncated);
+    let (mut models, mut dead, mut path) = (0, 0, Vec::<Vec<Value>>::new());
+    for e in &t.events {
+        match e {
+            TraceEvent::Fire { depth, pred, row } => {
+                assert_eq!(pred, "colour");
+                path.truncate(depth - 1);
+                path.push(row.clone());
+            }
+            TraceEvent::Model { depth, index, new } => {
+                assert_eq!(*depth, path.len());
+                if *new {
+                    assert_eq!(*index, models, "new models come in order");
+                    models += 1;
+                    let colours = o.models[*index].relations.iter().find(|r| r.name == "colour").unwrap();
+                    let text = |rows: &[Vec<Value>]| rows.iter().map(|r| format!("{r:?}")).collect::<BTreeSet<_>>();
+                    assert_eq!(text(&colours.rows), text(&path), "the choices on the way are the model's colours");
+                }
+            }
+            TraceEvent::Restriction { message, .. } => {
+                assert!(message.ends_with("is left without a colour"));
+                dead += 1;
+            }
+            TraceEvent::Seen { .. } => {}
+            TraceEvent::Persistence { .. } => panic!("no cyclic ~[..] breaks here"),
+        }
+    }
+    let st = o.search.as_ref().unwrap();
+    assert_eq!((models, dead), (o.models.len(), st.rejected_by_restrictions));
+    assert_eq!(models, 6);
+    assert!(with(src, Options { mode: RunMode::Search, ..Options::default() }).trace.is_none(), "only when asked");
 }

@@ -1,7 +1,9 @@
 # DLQ — Quantified Datalog
 
-A deductive-database language defined in the 2004 dissertation *Methods and
-means for deductive databases organization* (KhNURE). Its 2004 system, written
+A deductive-database language and Datalog engine — logic programming with
+recursive rules, negation, counters, aggregates and model search for answer
+sets — defined in the 2004 dissertation *Methods and means for deductive
+databases organization* (KhNURE). Its 2004 system, written
 in Delphi, translated DLQ programs into SQL and ran them on InterBase, Oracle or
 MS SQL Server. This repository is a new implementation, written from scratch in
 Rust in 2026: a standalone engine, no longer tied to a database, with a browser
@@ -119,7 +121,11 @@ when nothing more applies; it becomes a model if
 
 For programs without counters these are the answer sets (stable models) of the
 program read with `~` as negation as failure. States and models are compared
-up to counter renumbering. Limits: `--max-states`, `--max-models`.
+up to counter renumbering. Limits: `--max-states`, `--max-models`,
+`--max-depth`. With `--json --trace` the outcome also tells the order the
+search went in: each choice (the fact it fired), each state it skipped as
+explored before, and how each order ended (a model, or a restriction or a
+`~[..]` that rejects it); the IDE plays it as a film.
 
 ## Safety notes
 
@@ -149,6 +155,18 @@ graphs offline; the DOT files render with Graphviz (`dot -Tsvg`) when its
 layout is wanted. In the IDE's Graph view, clicking a node goes to its
 definition, clicking a row of a derived relation opens its derivation tree
 ("why"), and SVG or DOT can be downloaded.
+
+## Pictures
+
+A program can ask the IDE to draw its result as the problem looks, with a
+comment line such as `// picture: towers plan start stick`: the Towers of
+Hanoi, the blocks world, a coloured map, guests at tables, workers and tasks,
+points picked on a graph, a breadth-first search ring by ring, shortest paths
+step by step, candidate spanning trees. The picture plays as an animation and
+records as a video. For a model search the colouring, seating, matching and
+pick pictures can also play the search that found the models: every choice,
+dead end and model in turn, beside the tree of the search. The kinds and their
+arguments are listed at the top of `web/picture.js`.
 
 ## External data
 
