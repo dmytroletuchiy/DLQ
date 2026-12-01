@@ -21,6 +21,7 @@
   const MODE_KEY = 'dlq.ide.mode';
   const GRAPH_KEY = 'dlq.ide.graph';
   const SEEN_KEY = 'dlq.ide.seen'; // the first visit's hint was shown
+  const EXAMPLE_KEY = 'dlq.ide.example'; // the example the program is, unchanged, in any language
 
   let wasmBytes = null;
   let engine = null;
@@ -1953,6 +1954,9 @@
     if (i < 0) i = english.findIndex((ex) => ex.source === src.value);
     edited.hidden = i >= 0;
     select.value = i >= 0 ? String(i) : '';
+    // remembered, so that the next visit opens it in the language it is in then
+    if (i >= 0) writeStore(EXAMPLE_KEY, examples[i].name);
+    else if (readStore(EXAMPLE_KEY)) { try { localStorage.removeItem(EXAMPLE_KEY); } catch { /* storage unavailable */ } }
     select.title = i >= 0 ? t('Load an example program') : t('The program has been edited; choose an example to load it (your edits are replaced)');
   }
   select.addEventListener('change', () => {
@@ -2038,7 +2042,12 @@
     const saved = readStore(MODE_KEY);
     if (saved && [...modeSel.options].some((o) => o.value === saved)) modeSel.value = saved;
     const linked = linkedExample();
-    src.value = linked ? linked.source : readStore(DRAFT_KEY) ?? examples[0]?.source ?? '';
+    // an unchanged example opens in this language; an edited program as it was left
+    // (a program kept before that is an English example, unchanged, is that example too)
+    const draft = readStore(DRAFT_KEY);
+    const kept = examples.find((ex) => ex.name === readStore(EXAMPLE_KEY))
+      ?? examples[english.findIndex((ex) => ex.source === draft)];
+    src.value = linked ? linked.source : kept ? kept.source : readStore(DRAFT_KEY) ?? examples[0]?.source ?? '';
     if (linked) { modeSel.value = '0'; applyPragma(linked.source); writeStore(DRAFT_KEY, src.value); }
     showLoadedExample();
     render();
