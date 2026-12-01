@@ -476,7 +476,7 @@
       pictureOf = { result: lastResult, key: JSON.stringify([spec, film]) };
       picT = 0;
       picPlaying = false;
-      $('picSlider').max = String(Math.max(0, (picture.frames || 1) - 1));
+      $('picSlider').max = String(picEnd());
     }
     if (picAutoplay && !picture.error) {
       picAutoplay = false;
@@ -517,31 +517,40 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     DLQPicture.render(ctx, w, h, picture, picT, DLQPicture.theme());
     const frame = Math.min(Math.floor(picT), picture.frames - 1);
-    $('picSlider').value = String(frame);
+    $('picSlider').value = String(picT);
     $('picCount').textContent = `${frame + 1} / ${picture.frames}`;
     $('picPlay').innerHTML = picPlaying ? '&#10074;&#10074; Pause' : '&#9654; Play';
   }
 
   function playPicture() {
     if (!picture || picture.error) return;
-    if (picT >= picture.frames - 1) picT = 0;
+    if (picT >= picEnd()) picT = 0;
     picPlaying = true;
     let last = performance.now();
     const tick = (now) => {
       if (!picPlaying) { drawPicture(); return; }
-      picT = Math.min(picture.frames - 1, picT + (now - last) / (picture.frameMs ?? FRAME_MS));
+      picT = Math.min(picEnd(), picT + (now - last) / (picture.frameMs ?? FRAME_MS));
       last = now;
-      if (picT >= picture.frames - 1) picPlaying = false;
+      if (picT >= picEnd()) picPlaying = false;
       drawPicture();
       if (picPlaying) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   }
 
+  /**
+   * Where the time over the picture ends: its last frame, and for a picture
+   * of one frame a frame's time later - so that Play always carries the
+   * slider from the start to the end.
+   */
+  function picEnd() {
+    return Math.max(1, (picture?.frames || 1) - 1);
+  }
+
   function seekPicture(t) {
     if (!picture || picture.error) return;
     picPlaying = false;
-    picT = Math.max(0, Math.min(picture.frames - 1, t));
+    picT = Math.max(0, Math.min(picEnd(), t));
     drawPicture();
   }
 
