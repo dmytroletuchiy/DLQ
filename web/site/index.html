@@ -218,8 +218,16 @@
           <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/FullAttributives.lean#L400"><code>ProgramA.isModel_iff_reduce</code></a><span class="tag proved">proved</span></td></tr>
         <tr><td>§2.3.1</td><td>Corollary 2.1: M<sub>I</sub>(S) = M¬(T-α(S)) is a model of S with its attributives</td>
           <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/FullAttributives.lean#L508"><code>ProgramA.reduce_Mneg_model</code></a><span class="tag proved">proved</span></td></tr>
-        <tr><td>§2.3.2</td><td>Proposition 2.2, Corollary 2.2: with partial attributives the steps converge to the model</td>
-          <td><span class="tag planned">planned</span></td></tr>
+        <tr><td>§2.3.2</td><td>Partial attributives <code>{..}</code>, <code>~{..}</code>: the steps ℑ<sub>i</sub> of <var>T*<sub>S</sub></var>, read “already exists”, “does not exist yet”</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/PartialAttributives.lean#L50"><code>ProgramA.steps</code></a><span class="tag">defined</span></td></tr>
+        <tr><td>§2.3.2</td><td>Proposition 2.2: the steps stay in Pred(S) × Const(S)<sup>maxarity</sup>, so they converge</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/PartialAttributives.lean#L251"><code>ProgramA.MII_converges</code></a><span class="tag proved">proved</span></td></tr>
+        <tr><td>§2.3.2</td><td>Proposition 2.2: complete — nothing more follows from M<sub>II</sub>(S); consistent — partial attributives only hold inference back</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/PartialAttributives.lean#L258"><code>ProgramA.MII_model</code></a>, <a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/PartialAttributives.lean#L311"><code>MII_sub_M</code></a><span class="tag proved">proved</span></td></tr>
+        <tr><td>§2.3.2</td><td>Corollary 2.2: stratum by stratum, each stratum converges and is closed under its rules</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/PartialAttributives.lean#L343"><code>ProgramA.MIIs_converges</code></a><span class="tag proved">proved</span></td></tr>
+        <tr><td>§2.3.2</td><td>“Not yet” is not “not”: <code>b :- a, ~{c}. c :- a.</code> gives {a, b, c}, where <code>~[c]</code> leaves out b</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/PartialAttributives.lean#L411"><code>abc_MII</code></a><span class="tag proved">proved</span></td></tr>
         <tr><td>§2.4.2</td><td>Theorem 2.1: function terms make a program unsafe only in recursive arguments of a head</td>
           <td><span class="tag planned">planned</span></td></tr>
         <tr><td>§2.4.3</td><td>Theorem 2.2: a program without counting-recursive predicates has a finite model</td>

@@ -3,3 +3,4 @@ import DLQ.Semantics
 import DLQ.Fixpoint
 import DLQ.Stratified
 import DLQ.FullAttributives
+import DLQ.PartialAttributives
