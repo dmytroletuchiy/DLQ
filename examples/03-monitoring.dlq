@@ -28,8 +28,8 @@ rules
     // a new set starts from point X if X is a point and no set starting from X exists yet
     ground(CNT, 0, X, X) :- point(X, _), ~{ ground(_, 0, X, X) };
     // a new set adds X to set OLD (made from set PREV, its last point Y) if X is a point,
-    // X is neither Y nor Z, X is not in PREV yet, no V in PREV that covers X exists yet,
-    // and X covers neither Y nor Z
+    //   X is neither Y nor Z, X is not in PREV yet, no V in PREV that covers X exists yet,
+    //   and X covers neither Y nor Z
     ground(CNT, OLD, X, Y) :- ground(OLD, PREV, Y, Z),
           point(X, _), ne(X, Y), ne(X, Z), ~{ in_ground(PREV, _, X, _) },
           ~{ cover(V, X), in_ground(PREV, _, V, _) },
@@ -43,7 +43,7 @@ rules
     // set N is final, with point X, if N holds X and no set made from N exists
     result(N, X) :- in_ground(N, OLD, X, _), ~[ in_ground(_, N, _, _) ];
     // final set N is output if no later final set Alt exists such that no point Y
-    // of N exists that is not in Alt (no later set holds all of N)
+    //   of N exists that is not in Alt (no later set holds all of N)
     output(N, X) :- result(N, X), ~[ result(Alt, _), gt(Alt, N), ~[ result(N, Y), ~[ result(Alt, Y) ] ] ];
 
     // the cost of set N is the sum of Cost over its output points X, where X costs Cost

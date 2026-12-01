@@ -36,7 +36,7 @@ rules
     // a new candidate picks the edge X to Y of cost C if Y is the first node in order
     pick(CNT, 0, Y, X, C) :- order(Y, 1), edge(X, Y, C);
     // a new candidate extends candidate N, whose last node Y0 is K-th,
-    // by an edge X to the (K + 1)-th node Y
+    //   by an edge X to the (K + 1)-th node Y
     pick(CNT, N, Y, X, C) :- pick(N, _, Y0, _, _), order(Y0, K), order(Y, K + 1), edge(X, Y, C);
 
     // candidate N has the arc X to Y it picked

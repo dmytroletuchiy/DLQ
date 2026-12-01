@@ -30,7 +30,7 @@ facts
 
 rules
     // P sits at table T if P is a person, T is a table
-    // and no table T2 other than T exists that P sits at
+    //   and no table T2 other than T exists that P sits at
     at(P, T) :- person(P), table_(T), ~[ at(P, T2), ne(T2, T) ];
     // the number of people who sit at table T
     seated(T, count()) :- at(_, T);

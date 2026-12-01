@@ -32,18 +32,18 @@ rules
     state(CNT, 0, 0, A, B, C, D, 0, '', '') :- start(A, B, C, D);
 
     // a new state, one move after state N: ring 1, always on top, moves from A to a stick T
-    // other than A, if no such state exists yet
+    //   other than A, if no such state exists yet
     state(CNT, N, M + 1, T, B, C, D, 1, A, T) :- state(N, _, M, A, B, C, D, _, _, _),
         stick(T), ne(T, A), ~{ state(_, _, _, T, B, C, D, _, _, _) };
     // ring 2 moves from B to T if ring 1 is on A, the third stick, and no such state exists yet
     state(CNT, N, M + 1, A, T, C, D, 2, B, T) :- state(N, _, M, A, B, C, D, _, _, _),
         third(B, T, A), ~{ state(_, _, _, A, T, C, D, _, _, _) };
     // ring 3 moves from C to T if rings 1 and 2 are on A, the third stick,
-    // and no such state exists yet
+    //   and no such state exists yet
     state(CNT, N, M + 1, A, B, T, D, 3, C, T) :- state(N, _, M, A, B, C, D, _, _, _),
         third(C, T, A), eq(B, A), ~{ state(_, _, _, A, B, T, D, _, _, _) };
     // ring 4 moves from D to T if rings 1, 2 and 3 are on A, the third stick,
-    // and no such state exists yet
+    //   and no such state exists yet
     state(CNT, N, M + 1, A, B, C, T, 4, D, T) :- state(N, _, M, A, B, C, D, _, _, _),
         third(D, T, A), eq(B, A), eq(C, A), ~{ state(_, _, _, A, B, C, T, _, _, _) };
 

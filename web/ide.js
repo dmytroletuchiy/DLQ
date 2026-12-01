@@ -1940,13 +1940,17 @@
   // from every example it shows "Edited program" -- a label, not a choice:
   // it cannot be selected and is hidden while an example is loaded unchanged.
   // Choosing an example (again) loads it.
-  const examples = window.DLQ_EXAMPLES || [];
+  // the examples with their comments in the page's language (web/i18n/<lang>.js), else in English
+  const english = window.DLQ_EXAMPLES || [];
+  const examples = window.DLQi18n?.examples ?? english;
   const select = $('examples');
   const edited = new Option(t('Edited program'), '');
   edited.disabled = true;
   select.append(edited, ...examples.map((ex, i) => new Option(t('Example: {name}', { name: ex.name }), String(i))));
   function showLoadedExample() {
-    const i = examples.findIndex((ex) => ex.source === src.value);
+    // an example, in this language or in English, unchanged
+    let i = examples.findIndex((ex) => ex.source === src.value);
+    if (i < 0) i = english.findIndex((ex) => ex.source === src.value);
     edited.hidden = i >= 0;
     select.value = i >= 0 ? String(i) : '';
     select.title = i >= 0 ? t('Load an example program') : t('The program has been edited; choose an example to load it (your edits are replaced)');

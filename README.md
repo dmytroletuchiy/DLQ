@@ -141,7 +141,9 @@ Korean, Italian, Polish and Turkish. English is the source; each other language
 is `i18n/<lang>.json`, a table from the English texts to their translations.
 The build writes `/uk/`, `/de/` … with a language menu and `hreflang` links,
 and the IDE picks its language from `?lang=`, the reader's choice or the
-browser. The engine's own messages (errors, notes) stay in English.
+browser. The examples load with their comments in that language (their code
+is the same); a comment line that continues the one above it is indented by
+two spaces after the //. The engine's own messages (errors, notes) stay in English.
 
 ```
 node tools/i18n.mjs extract          # i18n/source.json: every English text

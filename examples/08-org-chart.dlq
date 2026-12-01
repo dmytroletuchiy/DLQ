@@ -39,7 +39,7 @@ rules
     // N is the top earner of D if N earns S in D and no one in D who earns S2 more than S exists
     top_earner(D, N) :- employee(N, D, S), ~[ employee(_, D, S2), gt(S2, S) ];
     // P out-earns their manager B by S - SB if B manages P, P earns S, B earns SB
-    // and S is more than SB
+    //   and S is more than SB
     out_earns(P, B, S - SB) :- manages(B, P), employee(P, _, S), employee(B, _, SB), gt(S, SB);
 
     // N is the CEO if N is an employee and no one who manages N exists

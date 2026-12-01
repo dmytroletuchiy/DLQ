@@ -50,16 +50,16 @@ rules
     complete(N) :- pick(N, _, X, _), order(X, K), ~[ order(_, K2), gt(K2, K) ];
 
     // split N has a penalty of 0 at level L, 1 and 2, if N is complete:
-    // so every split has a cost at both levels
+    //   so every split has a cost at both levels
     penalty(N, L, '', '', 0) :- complete(N), order(_, L), le(L, 2);
     // a penalty of 1 at level 1 if X and Y are members of the same P, X is not Y
-    // and X does not know Y
+    //   and X does not know Y
     penalty(N, 1, X, Y, 1) :- complete(N), member(N, X, P), member(N, Y, P), ne(X, Y), ~know(X, Y);
     // a penalty of 1 at level 2 if X and Y are members of the same P, X is not Y
-    // and X is married to Y
+    //   and X is married to Y
     penalty(N, 2, X, Y, 1) :- complete(N), member(N, X, P), member(N, Y, P), ne(X, Y), married(X, Y);
     // a penalty of 1 at level 2 if X and Y are members of the same P, X is not Y
-    // and they have the same skill
+    //   and they have the same skill
     penalty(N, 2, X, Y, 1) :- complete(N), member(N, X, P), member(N, Y, P), ne(X, Y), same_skill(X, Y);
     // the cost of split N at level L is the sum of its penalties W at L
     cost(N, L, sum(W)) :- penalty(N, L, _, _, W);

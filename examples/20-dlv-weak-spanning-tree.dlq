@@ -28,7 +28,7 @@ rules
     // Y is reached if X is reached and the arc X to Y is in the tree
     reached(Y) :- reached(X), in_tree(X, Y, _);
     // the edge X to Y of cost C is in the tree if X is reached, Y is not the root,
-    // and no arc Z to Y in the tree exists with Z other than X
+    //   and no arc Z to Y in the tree exists with Z other than X
     in_tree(X, Y, C) :- edge(X, Y, C), reached(X), ~root(Y),
         ~[ in_tree(Z, Y, _), ne(Z, X) ];
 

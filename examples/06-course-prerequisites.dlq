@@ -30,7 +30,7 @@ facts
 
 rules
     // course C is open to student S if S has not passed C and no prerequisite P of C
-    // exists that S has not passed (S has passed every prerequisite of C)
+    //   exists that S has not passed (S has passed every prerequisite of C)
     open(S, C) :- student(S), course(C, _), ~passed(S, C),
         ~[ requires(C, P), ~[ passed(S, P) ] ];
     // P blocks course C for student S if C requires P, S has not passed C and S has not passed P

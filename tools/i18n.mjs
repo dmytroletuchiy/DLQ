@@ -233,11 +233,26 @@ const sourceTexts = () => ({ site: siteTexts(), ide: ideTexts(), examples: examp
 /** An example's comment that does not fit its English text: the names of the code it speaks of differ. */
 export function exampleMismatch(en, tr) {
   if (!norm(tr)) return 'empty';
-  // variables (X, LEN, L1, P2), and names written with an underscore or a digit
-  const bag = (s) => [...s.matchAll(/(?<![\p{L}\p{N}_])(?:[A-Z][A-Z0-9_]*|[a-z]+_[a-z_0-9]*|[a-z]+[0-9]+)(?![\p{L}\p{N}_])/gu)].map((m) => m[0]).sort().join(' ');
-  const a = bag(en);
-  const b = bag(tr);
-  return a === b ? null : `names differ: [${a}] / [${b}]`;
+  // variables (X, LEN, L1, P2), and names written with an underscore or a digit;
+  // English writes the article A too, so a lone A is not checked; and a capital
+  // before an apostrophe may be a variable with a suffix (X'in) or an elided
+  // article (L'albero, D'abord): the translation may have such ones over
+  // (a name ends where Latin letters end: a particle may follow it at once, as in X는, Xが)
+  const NAME = /(?<![A-Za-z0-9_À-ɏ])(?:[A-Z][A-Z0-9_]*|[a-z]+_[a-z_0-9]*|[a-z]+[0-9]+)(?![A-Za-z0-9_À-ɏ])/gu;
+  const names = (s) => [...s.matchAll(NAME)].filter((m) => m[0] !== 'A')
+    .map((m) => ({ name: m[0], elided: /^['’]/.test(s.slice(m.index + m[0].length)) }));
+  const count = (list, f = () => true) => list.reduce((c, n) => (f(n) ? c.set(n.name, (c.get(n.name) ?? 0) + 1) : c), new Map());
+  const need = count(names(en));
+  const all = names(tr);
+  const have = count(all);
+  const elided = count(all, (n) => n.elided);
+  const wrong = [];
+  for (const name of new Set([...need.keys(), ...have.keys()])) {
+    const e = need.get(name) ?? 0;
+    const h = have.get(name) ?? 0;
+    if (h < e || h - (elided.get(name) ?? 0) > e) wrong.push(`${name} ${e}/${h}`);
+  }
+  return wrong.length ? `names differ (English/translation): ${wrong.join(', ')}` : null;
 }
 
 function main() {

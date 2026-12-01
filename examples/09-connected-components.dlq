@@ -35,7 +35,7 @@ rules
     together(X, Y) :- reach(X, Y), reach(Y, X);
 
     // X is in the component led by L if X is together with L
-    // and no Y together with X before L exists
+    //   and no Y together with X before L exists
     component(X, L) :- together(X, L), ~[ together(X, Y), lt(Y, L) ];
     // the size of the component led by L counts its towns
     size(L, count()) :- component(_, L);

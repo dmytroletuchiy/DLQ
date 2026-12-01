@@ -35,7 +35,7 @@ rules
     // C has colour X if C is precoloured X
     coloured(C, X) :- precoloured(C, X);
     // C has colour X if C is a country, X is in the palette
-    // and no colour Y other than X exists that C has
+    //   and no colour Y other than X exists that C has
     coloured(C, X) :- country(C), palette(X), ~[ coloured(C, Y), ne(Y, X) ];
 
 restrictions

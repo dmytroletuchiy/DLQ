@@ -30,7 +30,7 @@ rules
     next_to(A, B) :- border(B, A);
 
     // R has colour C if R is a region, C is in the palette, no colour C2 other than C
-    // exists that R has, and no neighbour N of R exists that has C
+    //   exists that R has, and no neighbour N of R exists that has C
     colour(R, C) :- region(R), palette(C),
         ~[ colour(R, C2), ne(C2, C) ],
         ~[ next_to(R, N), colour(N, C) ];

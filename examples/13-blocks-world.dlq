@@ -35,17 +35,17 @@ rules
     // the start state: blocks a, b, c on A, B, C as in start, after 0 moves
     state(CNT, 0, 0, A, B, C, '', '') :- start(A, B, C);
     // a new state, one move after state N: a moves from A onto P if a is free, P is free,
-    // P is neither a nor A, and no such state exists yet
+    //   P is neither a nor A, and no such state exists yet
     state(CNT, N, M + 1, P, B, C, 'a', P) :- state(N, _, M, A, B, C, _, _),
         room('a', B, C), room(P, B, C), ne(P, 'a'), ne(P, A),
         ~{ state(_, _, _, P, B, C, _, _) };
     // b moves from B onto P if b is free, P is free, P is neither b nor B,
-    // and no such state exists yet
+    //   and no such state exists yet
     state(CNT, N, M + 1, A, P, C, 'b', P) :- state(N, _, M, A, B, C, _, _),
         room('b', A, C), room(P, A, C), ne(P, 'b'), ne(P, B),
         ~{ state(_, _, _, A, P, C, _, _) };
     // c moves from C onto P if c is free, P is free, P is neither c nor C,
-    // and no such state exists yet
+    //   and no such state exists yet
     state(CNT, N, M + 1, A, B, P, 'c', P) :- state(N, _, M, A, B, C, _, _),
         room('c', A, B), room(P, A, B), ne(P, 'c'), ne(P, C),
         ~{ state(_, _, _, A, B, P, _, _) };
