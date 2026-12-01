@@ -258,6 +258,7 @@
     // Analyse in the selected mode (8: analyse only): search accepts what computation rejects.
     safeCall(src.value, modeCode() | 8).then((r) => {
       showDiags(r.diagnostics);
+      syncStepButton();
       // Keep the Data tab in step with the text, unless a cell is being edited
       // or a Data-tab edit has its own redraw pending.
       refreshOutline();
@@ -546,9 +547,17 @@
   }
 
   async function startDebug() {
+    if (!engine) return;
     if (modeCode() !== 0) {
-      setStatus('Step by step follows Compute; a search plays in the Picture tab', true);
-      return;
+      // Step by step replays step-wise evaluation: switch to Compute when the
+      // program can be computed; a program only model search runs cannot.
+      const check = await safeCall(src.value, 8).catch(() => null);
+      if (!check || check.diagnostics.some((d) => d.severity === 'error')) {
+        setStatus('Step by step replays Compute, and this program runs only in Search: the Picture tab plays the search as a film', true);
+        return;
+      }
+      modeSel.value = '0';
+      writeStore(MODE_KEY, modeSel.value);
     }
     stopDebug();
     await runProgram();
@@ -589,6 +598,7 @@
     else what = `${st.facts.length} new fact(s) by ${[...st.rules].sort((a, b) => a - b).map(ruleLabel).join(', ')}`;
     const end = dbg.k === max ? (dbg.r.stopped ? ` · ${dbg.r.stopped}` : ' · the end: this is the model') : '';
     $('dbgInfo').innerHTML = `<strong>Step ${dbg.k}</strong> of ${max} · ${esc(what)}${esc(where)}${esc(end)}`;
+    $('dbgInfo').title = `Step ${dbg.k} of ${max} · ${what}${where}${end}`;
     const SHOW = 200;
     const list = st.facts.slice(0, SHOW);
     const rels = new Map(dbg.r.relations.map((x) => [x.name, x]));
@@ -603,7 +613,19 @@
     render();
     const first = [...st.rules].map((ri) => dbg.r.rules[ri]?.line).filter(Boolean).sort((a, b) => a - b)[0];
     if (first) revealLine(first, false);
+    // the table keeps its place, and moves only as far as it takes to show the step's new rows
+    const wrap = $('table');
+    const keep = wrap.scrollTop;
     showResult(dbg.r, lastMs);
+    wrap.scrollTop = keep;
+    const rows = wrap.querySelectorAll('tr.new');
+    if (rows.length) {
+      const head = wrap.querySelector('thead')?.offsetHeight ?? 0;
+      const top = wrap.getBoundingClientRect().top;
+      const y = rows[0].getBoundingClientRect().top - top;
+      const end = rows[rows.length - 1].getBoundingClientRect().bottom - top;
+      if (y < head || end > wrap.clientHeight) wrap.scrollTop += y - head;
+    }
   }
 
   /** The rules a breakpoint is set on: those whose lines take in a marked line number. */
@@ -1808,12 +1830,22 @@
     }
   });
   runBtn.addEventListener('click', () => { stopDebug(); runProgram(); });
+  /**
+   * Step replays step-wise evaluation, so it is enabled when the program can
+   * be computed - in Search mode too, which it then switches to Compute.
+   */
   function syncStepButton() {
     const b = $('stepRun');
-    b.disabled = !engine || modeCode() !== 0;
-    b.title = modeCode() !== 0
-      ? 'Step by step follows Compute: a search goes through its choices, which the Picture tab plays as a film'
-      : "Run step by step: F10 the next step, F8 on to the next breakpoint (click a rule's line number to set one), Esc ends";
+    if (!engine) { b.disabled = true; return; }
+    let r = null;
+    try { r = call(src.value, 8); } catch { instantiate().then((x) => { engine = x; }); } // a trap spoils the instance
+    const errors = !r || r.diagnostics.some((d) => d.severity === 'error');
+    b.disabled = errors;
+    b.title = !errors
+      ? `Run step by step${modeCode() !== 0 ? ' (in Compute)' : ''}: F10 the next step, F8 on to the next breakpoint (click a rule's line number to set one), Esc ends`
+      : modeCode() !== 0 && r && !diags.some((d) => d.severity === 'error')
+        ? 'Step by step replays Compute, and this program runs only in Search; the Picture tab plays the search as a film'
+        : 'Step by step needs a program Compute can run: correct the errors first';
   }
   modeSel.addEventListener('change', () => {
     writeStore(MODE_KEY, modeSel.value);

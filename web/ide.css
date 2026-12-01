@@ -197,6 +197,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 button.small { font-size: 12px; padding: 2px 10px; }
 button.ghost { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
 button.ghost:hover { border-color: var(--accent); }
+button.ghost:disabled, .bar button.ghost:disabled { opacity: 0.45; cursor: default; border-color: var(--line); }
 .tabs .group { align-self: center; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 2px 0 8px; }
 .tabs .group:first-child { margin-left: 0; }
 
@@ -381,9 +382,10 @@ tr.new td { background: color-mix(in srgb, var(--warn) 16%, transparent); }
 .debug-bar button { padding: 3px 10px; }
 .debug-bar button:disabled { opacity: 0.45; cursor: default; }
 .debug-bar input[type="range"] { flex: 1; min-width: 80px; }
-.dbg-info { padding: 2px 12px 4px; font-size: 13px; color: var(--muted); }
+/* the panel keeps one height from step to step, so its buttons stay under the pointer */
+.dbg-info { padding: 2px 12px 4px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dbg-info strong { color: var(--fg); }
-.dbg-facts { max-height: 22vh; overflow: auto; margin: 0; padding: 0 0 4px; list-style: none; font: 13px/1.5 var(--mono); }
+.dbg-facts { height: calc(5 * 1.5em + 4px); overflow: auto; margin: 0; padding: 0 0 4px; list-style: none; font: 13px/1.5 var(--mono); }
 .dbg-facts li { padding: 0 12px; white-space: nowrap; }
 .dbg-facts li[title] { cursor: pointer; }
 .dbg-facts li[title]:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
