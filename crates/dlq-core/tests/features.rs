@@ -484,3 +484,35 @@ fn costs_compare_the_highest_level_first() {
     assert_eq!(compare_cost(&[(1, 3)], &[(2, 0), (1, 3)]), Equal, "a missing level weighs 0");
     assert_eq!(compare_cost(&[(1, 4)], &[(1, 3)]), Greater);
 }
+
+// ---- model search against the Lean reference (tools/difftest.mjs) ----
+
+#[test]
+fn search_checks_the_negation_of_a_rule_without_variables() {
+    // `s('b') :- f('a'), ~[ s('b') ]` has no stable model: s('b') would undercut
+    // its own reason. The end-of-branch check skipped instances with an empty
+    // environment, meant for aggregates, and so accepted {s('b')}.
+    let o = search(
+        "declare f(x string) ext; s(x string);
+         facts f('a');
+         rules s('b') :- f('a'), ~[ s('b') ];",
+        RunMode::SearchStable,
+    );
+    assert_clean(&o);
+    assert!(o.models.is_empty(), "found {:?}", model_sets(&o, "s"));
+}
+
+#[test]
+fn search_tries_every_instance_that_derives_the_same_fact() {
+    // p('a') follows from e('a','a') relying on ~[p('a')] - rejected at the end -
+    // and from e('a','b') relying on ~[p('b')] - a stable model. The search
+    // offered only the first instance for each derived fact and lost the model.
+    let o = search(
+        "declare e(x string, y string) ext; p(x string);
+         facts e('a', 'a'); e('a', 'b');
+         rules p(Y) :- e(Y, Z), ~[ p(Z) ];",
+        RunMode::SearchStable,
+    );
+    assert_clean(&o);
+    assert_eq!(model_sets(&o, "p"), [set(&["a"])].into_iter().collect());
+}

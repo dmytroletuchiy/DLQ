@@ -27,7 +27,7 @@ use std::collections::{HashMap, HashSet};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
-use crate::compile::{AttrKind, Step};
+use crate::compile::{ArgOp, AttrKind, CExpr, Plan, Step};
 use crate::eval::{Derived, Engine, Mark, ModelView, Outcome, SearchStats, SearchTrace, TraceEvent, compare_cost, sources};
 use crate::value::Value;
 
@@ -173,6 +173,13 @@ impl Search<'_, '_> {
             ));
             return false;
         }
+        // A branch only adds facts: once a negation it relied on is broken, it
+        // stays broken, and no end of the branch can be a model.
+        if let Some(rule) = self.broken_rule() {
+            self.stats.rejected_by_persistence += 1;
+            self.record(|depth| TraceEvent::Persistence { depth, rule });
+            return true;
+        }
         if !self.memo.insert(self.state_key(si)) {
             self.record(|depth| TraceEvent::Seen { depth });
             return true;
@@ -222,12 +229,16 @@ impl Search<'_, '_> {
         for &ri in &c.strata[si].rules {
             let r = &c.rules[ri];
             let bag = c.preds[r.pred].bag();
+            // Instances that derive the same fact lead to the same state - unless
+            // they rely on negations that must still hold at the end: those are
+            // different branches (one may be rejected, the other not).
+            let obliges = self.obliges(ri);
             let mut offer = |row: Vec<Value>, env: Vec<Option<Value>>, key: (usize, Vec<u32>)| {
                 if self.fired_keys.contains(&key) {
                     return;
                 }
                 let Some(row) = eng.coerce_row(r, row) else { return };
-                if !bag && (eng.rels[r.pred].contains(&row) || !rows_seen.insert((r.pred, row.clone()))) {
+                if !bag && (eng.rels[r.pred].contains(&row) || (!obliges && !rows_seen.insert((r.pred, row.clone())))) {
                     return;
                 }
                 out.push(Candidate { rule: ri, row, env, key });
@@ -300,17 +311,30 @@ impl Search<'_, '_> {
         true
     }
 
+    /// Whether a negation of this kind must still hold at the end of a branch:
+    /// a cyclic `~[..]`, and in stable mode a `~{..}` too.
+    fn checked_at_end(&self, kind: AttrKind) -> bool {
+        kind == AttrKind::Cyclic || (self.stable && kind == AttrKind::Partial)
+    }
+
+    /// Whether a fired instance of this rule leaves the branch an obligation:
+    /// a negation that must still hold at its end. (An aggregate rule's
+    /// instance has no environment and no such negation.)
+    fn obliges(&self, rule: usize) -> bool {
+        let r = &self.eng.c.rules[rule];
+        !r.agg && r.full.steps.iter().any(|s| matches!(s, Step::Exists { negated: true, kind, .. } if self.checked_at_end(*kind)))
+    }
+
     /// A fired rule whose cyclic `~[..]` (in stable mode, also `~{..}`) no
-    /// longer holds in the outcome, if there is one.
+    /// longer holds in the outcome, if there is one. A rule without variables
+    /// is checked too: its environment is empty, its negation no less binding.
     fn broken_rule(&self) -> Option<usize> {
         let eng: &Engine = self.eng;
         let c = eng.c;
-        self.fired.iter().filter(|f| !f.env.is_empty()).find_map(|f| {
+        self.fired.iter().filter(|f| !c.rules[f.rule].agg).find_map(|f| {
             let r = &c.rules[f.rule];
             let broken = r.full.steps.iter().any(|s| match s {
-                Step::Exists { negated: true, kind, plan, .. } if *kind == AttrKind::Cyclic || (self.stable && *kind == AttrKind::Partial) => {
-                    eng.witness(r, plan, &f.env)
-                }
+                Step::Exists { negated: true, kind, plan, .. } if self.checked_at_end(*kind) => eng.witness(r, plan, &f.env),
                 _ => false,
             });
             broken.then_some(f.rule)
@@ -353,9 +377,74 @@ impl Search<'_, '_> {
         h.finish()
     }
 
+    /// A state: the stratum, the facts derived (up to counter renumbering),
+    /// and the obligations of the branch so far - the negations its fired
+    /// instances rely on that must still hold at its end. Two orders that reach
+    /// the same facts relying on different negations end differently, so they
+    /// are different states. An obligation is the attributive and the values of
+    /// the variables it reads: instances that make the same promise merge.
     fn state_key(&self, si: usize) -> u64 {
+        let c = self.eng.c;
+        let mut obligations: Vec<u64> = Vec::new();
+        for f in self.fired.iter().filter(|f| self.obliges(f.rule)) {
+            for (i, step) in c.rules[f.rule].full.steps.iter().enumerate() {
+                if let Step::Exists { negated: true, kind, plan, .. } = step {
+                    if self.checked_at_end(*kind) {
+                        let mut slots = Vec::new();
+                        plan_slots(plan, &mut slots);
+                        let mut h = DefaultHasher::new();
+                        (f.rule, i).hash(&mut h);
+                        slots.iter().for_each(|&s| f.env.get(s).hash(&mut h));
+                        obligations.push(h.finish());
+                    }
+                }
+            }
+        }
+        obligations.sort_unstable();
+        obligations.dedup();
         let mut h = DefaultHasher::new();
-        (si, self.model_key()).hash(&mut h);
+        (si, self.model_key(), obligations).hash(&mut h);
         h.finish()
+    }
+}
+
+/// The variable slots a plan mentions: what its outcome can depend on.
+fn plan_slots(plan: &Plan, out: &mut Vec<usize>) {
+    for step in &plan.steps {
+        match step {
+            Step::Scan { args, .. } => {
+                for a in args {
+                    match a {
+                        ArgOp::Key(e) => expr_slots(e, out),
+                        ArgOp::Bind(s) | ArgOp::Check(s) => out.push(*s),
+                        ArgOp::Ignore => {}
+                    }
+                }
+            }
+            Step::Filter { l, r, .. } => {
+                expr_slots(l, out);
+                expr_slots(r, out);
+            }
+            Step::Bind { slot, expr } => {
+                out.push(*slot);
+                expr_slots(expr, out);
+            }
+            Step::Exists { plan, .. } => plan_slots(plan, out),
+        }
+    }
+    out.sort_unstable();
+    out.dedup();
+}
+
+fn expr_slots(e: &CExpr, out: &mut Vec<usize>) {
+    match e {
+        CExpr::Slot(s) => out.push(*s),
+        CExpr::Const(_) => {}
+        CExpr::Neg(a) => expr_slots(a, out),
+        CExpr::Bin(_, a, b) => {
+            expr_slots(a, out);
+            expr_slots(b, out);
+        }
+        CExpr::Call(_, args) => args.iter().for_each(|a| expr_slots(a, out)),
     }
 }
