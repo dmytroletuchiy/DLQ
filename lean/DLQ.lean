@@ -6,3 +6,4 @@ import DLQ.FullAttributives
 import DLQ.PartialAttributives
 import DLQ.Typed
 import DLQ.FunctionTerms
+import DLQ.Counter

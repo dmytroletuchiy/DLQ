@@ -238,7 +238,15 @@
           <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/FunctionTerms.lean#L286"><code>FProgram.finite_model</code></a><span class="tag proved">proved</span></td></tr>
         <tr><td>§2.4.2</td><td>…and the condition is needed: <code>nat(succ(X)) :- nat(X).</code> derives infinitely many facts</td>
           <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/FunctionTerms.lean#L335"><code>nat_infinite</code></a><span class="tag proved">proved</span></td></tr>
-        <tr><td>§2.4.3</td><td>Theorem 2.2: a program without counting-recursive predicates has a finite model</td>
+        <tr><td>§2.4.3</td><td>The counter: a counted fact is its derivation, numbered by the machine; the minimality principle makes each derivation once</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Counter.lean#L72"><code>CProgram.CHolds</code></a><span class="tag">defined</span></td></tr>
+        <tr><td>§2.4.3, §3.3.2</td><td>Theorem 2.2: a program without counting-recursive predicates has a finite model</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Counter.lean#L259"><code>CProgram.finite_model</code></a><span class="tag proved">proved</span></td></tr>
+        <tr><td>§3.3.2</td><td>Without the minimality principle no convergence: naive evaluation numbers old derivations anew at every step</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Counter.lean#L313"><code>CProgram.naive_diverges</code></a><span class="tag proved">proved</span></td></tr>
+        <tr><td>§2.4.3</td><td>The example <code>r(N, X) :- p(X).</code>: a finite model of numbered facts, and naive evaluation never stops</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Counter.lean#L373"><code>rp_finite</code></a>, <a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Counter.lean#L376"><code>rp_naive_diverges</code></a><span class="tag proved">proved</span></td></tr>
+        <tr><td>New</td><td>What is new since 2004: model search, restrictions, weak constraints</td>
           <td><span class="tag planned">planned</span></td></tr>
       </tbody>
     </table>
