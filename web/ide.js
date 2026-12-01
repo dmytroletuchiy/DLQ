@@ -443,6 +443,7 @@
   let picT = 0; // the time over the picture's frames
   let picPlaying = false;
   let picAutoplay = false; // play the picture of the next run (an example was loaded)
+  let picAutoFilm = false; // the film was chosen for a picture of one still frame, not by the user
 
   function refreshPicture() {
     const spec = window.DLQPicture ? DLQPicture.parse(src.value) : null;
@@ -456,11 +457,23 @@
     }
     const canFilm = DLQPicture.canFilm(spec, lastResult);
     $('picShow').hidden = !canFilm;
-    const film = canFilm && $('picShow').value === 'film';
-    const key = JSON.stringify([spec, film]);
-    if (!pictureOf || pictureOf.result !== lastResult || pictureOf.key !== key) {
+    const fresh = !pictureOf || pictureOf.result !== lastResult;
+    // the film chosen for a still picture lasts as long as that result
+    if (fresh && picAutoFilm) {
+      $('picShow').value = 'models';
+      picAutoFilm = false;
+    }
+    let film = canFilm && $('picShow').value === 'film';
+    if (fresh || pictureOf.key !== JSON.stringify([spec, film])) {
       picture = DLQPicture.build(spec, lastResult, { film });
-      pictureOf = { result: lastResult, key };
+      // a search's models as one still frame: play the search that found it instead
+      if (fresh && canFilm && !film && !picture.error && picture.frames <= 1) {
+        film = true;
+        picAutoFilm = true;
+        $('picShow').value = 'film';
+        picture = DLQPicture.build(spec, lastResult, { film });
+      }
+      pictureOf = { result: lastResult, key: JSON.stringify([spec, film]) };
       picT = 0;
       picPlaying = false;
       $('picSlider').max = String(Math.max(0, (picture.frames || 1) - 1));
@@ -539,6 +552,7 @@
   $('picNext').addEventListener('click', () => seekPicture(Math.floor(picT) + 1));
   $('picSlider').addEventListener('input', (e) => seekPicture(Number(e.target.value)));
   $('picShow').addEventListener('change', () => {
+    picAutoFilm = false;
     picAutoplay = true;
     refreshPicture();
   });
