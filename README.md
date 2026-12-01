@@ -47,6 +47,39 @@ cautious answers, the Cartoons Co. aggregates, a minimum spanning tree and team
 building (weak constraints as aggregates over alternatives the counter keeps
 apart), and seating.
 
+## New since 2004
+
+The dissertation defined the language and its step-wise evaluation; they stay
+as they were. Everything added since then is listed here, the newest first,
+and what is planned next.
+
+**Planned**
+
+- **Weak constraints.** Give each model the search finds a cost, and keep only
+  the cheapest ones, as DLV's weak constraints do. Today the cheapest
+  alternative is chosen inside one model, with the counter and aggregates, as
+  the dissertation does it.
+
+**2026**
+
+- **A standalone engine.** Written from scratch in Rust: it evaluates programs
+  itself instead of translating them into SQL for a database server, and it
+  runs in the browser (WebAssembly).
+- **Model search**, a second evaluation mode (`--search`, `--stable`). It tries
+  every order of deriving facts, so it also runs programs that negate
+  themselves inside a recursive cycle, which the 2004 system had to reject. For
+  programs without counters its models are the answer sets (stable models).
+- **The search as a film** (`--json --trace`). The engine records the order a
+  search goes in: each choice, each state explored before, each dead end and
+  each model; the IDE plays it beside the tree of the search.
+- **The IDE.** The program graphs of the dissertation's chapter 3 drawn for any
+  program; the derivation of each fact; pictures of the results, played as
+  animations and recorded as video.
+- **Data files.** Facts read from CSV files and SQLite databases; results
+  written as an SQL script or as CSV.
+- **Examples.** Planning by step-wise evaluation (the Towers of Hanoi, the
+  blocks world) and examples of the DLV User Manual.
+
 ## Authors
 
 - **Prof. N. N. Buslik** (Mykola Mykolaiovych Buslik), Doctor of Technical
