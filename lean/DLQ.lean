@@ -7,3 +7,5 @@ import DLQ.PartialAttributives
 import DLQ.Typed
 import DLQ.FunctionTerms
 import DLQ.Counter
+import DLQ.New.ModelSearch
+import DLQ.New.WeakConstraints

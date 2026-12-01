@@ -58,7 +58,9 @@ as they were. Everything added since then is listed here, the newest first.
 
 - **DLQ in Lean.** The semantics of the dissertation written down in Lean 4
   ([lean/](lean/)), so that a computer checks its definitions and proofs, the
-  dissertation's propositions and theorems one by one.
+  dissertation's propositions and theorems one by one; and of model search,
+  proved to find exactly the stable models, the cheapest ones under weak
+  constraints.
 - **Weak constraints**, as in DLV: a `weak` section of
   `penalty(weight, level) :- body;` items. Each distinct way a body holds adds
   its weight to the model's cost at its level, and model search keeps only the

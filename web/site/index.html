@@ -150,7 +150,8 @@
     <ul class="changes">
       <li><strong>DLQ in Lean.</strong> The semantics of the dissertation written down in Lean 4, so that
         a computer checks its definitions and proofs, the dissertation's propositions and theorems one by
-        one; see <a href="#lean">DLQ in Lean</a>.</li>
+        one; and of model search, proved to find exactly the stable models, the cheapest ones under weak
+        constraints; see <a href="#lean">DLQ in Lean</a>.</li>
       <li><strong>Weak constraints</strong>, as in DLV: a <code>weak</code> section of
         <code>penalty(weight, level) :- body;</code> items. Each distinct way a body holds adds its weight
         to the model's cost at its level, and model search keeps only the cheapest models, comparing the
@@ -179,10 +180,11 @@
   <section id="lean">
     <h2>DLQ in Lean <a class="badge" href="https://github.com/dmytroletuchiy/DLQ/actions/workflows/lean.yml"><img
       src="https://github.com/dmytroletuchiy/DLQ/actions/workflows/lean.yml/badge.svg" alt="Lean build status" height="20"></a></h2>
-    <p>The semantics of the 2004 dissertation is being written down in <a href="https://lean-lang.org">Lean 4</a>
+    <p>The semantics of the 2004 dissertation is written down in <a href="https://lean-lang.org">Lean 4</a>
       with <a href="https://leanprover-community.github.io/">Mathlib</a>, so that a computer checks every
-      definition and every proof. The work follows the dissertation section by section, and then takes
-      each addition listed under <a href="#new">New since 2004</a> in turn.</p>
+      definition and every proof: every proposition, corollary and theorem of its section 2, one by one.
+      Then come the additions listed under <a href="#new">New since 2004</a>, starting with model search
+      and weak constraints.</p>
     <table class="proofs">
       <thead><tr><th>Dissertation</th><th>Statement</th><th>In Lean</th></tr></thead>
       <tbody>
@@ -246,7 +248,17 @@
           <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Counter.lean#L313"><code>CProgram.naive_diverges</code></a><span class="tag proved">proved</span></td></tr>
         <tr><td>§2.4.3</td><td>The example <code>r(N, X) :- p(X).</code>: a finite model of numbered facts, and naive evaluation never stops</td>
           <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Counter.lean#L373"><code>rp_finite</code></a>, <a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Counter.lean#L376"><code>rp_naive_diverges</code></a><span class="tag proved">proved</span></td></tr>
-        <tr><td>New</td><td>What is new since 2004: model search, restrictions, weak constraints</td>
+        <tr><td>New</td><td>Model search: the models it finds are exactly the finite stable models (answer sets) of the program</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/New/ModelSearch.lean#L185"><code>Program.searchModel_iff_stable</code></a><span class="tag proved">proved</span></td></tr>
+        <tr><td>New</td><td>Restrictions: with them, exactly the stable models they accept</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/New/ModelSearch.lean#L203"><code>searchModel_iff_stable_restricted</code></a><span class="tag proved">proved</span></td></tr>
+        <tr><td>New</td><td><code>p :- not q. q :- not p.</code> has the models {p} and {q}; <code>p :- not p.</code> has none</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/New/ModelSearch.lean#L256"><code>choosePQ_models</code></a>, <a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/New/ModelSearch.lean#L267"><code>liar_no_model</code></a><span class="tag proved">proved</span></td></tr>
+        <tr><td>New</td><td>Weak constraints: costs compare from the highest level, a missing level counting as 0 — a linear order</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/New/WeakConstraints.lean#L40"><code>Cost.lt_iff</code></a><span class="tag proved">proved</span></td></tr>
+        <tr><td>New</td><td>The search keeps exactly the stable models of least cost: the optimal answer sets</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/New/WeakConstraints.lean#L171"><code>mem_keepCheapest_models</code></a><span class="tag proved">proved</span></td></tr>
+        <tr><td>Next</td><td>The engine tested against the Lean definitions</td>
           <td><span class="tag planned">planned</span></td></tr>
       </tbody>
     </table>

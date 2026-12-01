@@ -27,7 +27,7 @@ goal at that point.
 | 6 | §2.3.2 partial attributives `{..}` `~{..}`; `T*_S`; Proposition 2.2 (the chain converges on a finite base), Corollary 2.2 | `DLQ/PartialAttributives.lean` | done |
 | 7 | §2.4.1–2.4.2 types, built-ins, function terms; Theorem 2.1; safety conditions 4–7 | `DLQ/Typed.lean`, `DLQ/FunctionTerms.lean` | done |
 | 8 | §2.4.3 the counter; §3.3.2 the minimality principle; Theorem 2.2; Statement 5; safety condition 8 | `DLQ/Counter.lean` | done |
-| — | New since 2004: model search, restrictions, weak constraints, … | `DLQ/New/*.lean` | |
+| 9 | New since 2004: model search finds exactly the stable models; restrictions; weak constraints keep the cheapest | `DLQ/New/ModelSearch.lean`, `DLQ/New/WeakConstraints.lean` | done |
 
 ## Exercises
 
