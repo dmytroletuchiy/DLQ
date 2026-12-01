@@ -25,7 +25,7 @@ goal at that point.
 | 4 | §2.2 stratified Datalog¬: `M¬(S)` stratum by stratum is a model; each negation decided once; `M¬(S) = Mₙ` | `DLQ/Stratified.lean` | done |
 | 5 | §2.3.1 full attributives `[..]` `~[..]`; the reduction `T-α`; Proposition 2.1, Corollary 2.1; safety condition 3 | `DLQ/FullAttributives.lean` | done |
 | 6 | §2.3.2 partial attributives `{..}` `~{..}`; `T*_S`; Proposition 2.2 (the chain converges on a finite base), Corollary 2.2 | `DLQ/PartialAttributives.lean` | done |
-| 7 | §2.4.1–2.4.2 types, built-ins, function terms; Theorem 2.1; safety conditions 4–7 | `DLQ/Typed.lean` | |
+| 7 | §2.4.1–2.4.2 types, built-ins, function terms; Theorem 2.1; safety conditions 4–7 | `DLQ/Typed.lean`, `DLQ/FunctionTerms.lean` | done |
 | 8 | §2.4.3 the counter; `T^c_S`; §3.3.2 the minimality principle; Theorem 2.2; safety condition 8 | `DLQ/Counter.lean` | |
 | — | New since 2004: model search, restrictions, weak constraints, … | `DLQ/New/*.lean` | |
 
