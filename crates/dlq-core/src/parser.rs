@@ -1,7 +1,8 @@
 //! Recursive-descent parser for DLQ programs (grammar: dissertation, Appendix A).
 //!
-//! Sections: `declare`, `rules`, `restrictions`, and two extensions:
-//! `facts` (ground atoms for `ext` predicates) and bodiless rules `p(..);`.
+//! Sections: `declare`, `rules`, `restrictions`, and three extensions:
+//! `facts` (ground atoms for `ext` predicates), bodiless rules `p(..);` and
+//! `weak` (weak constraints, `penalty(weight, level) :- body;`).
 //! The parser recovers at the next `;` so one run reports several errors.
 
 use crate::ast::*;
@@ -15,6 +16,7 @@ enum Section {
     Facts,
     Rules,
     Restrictions,
+    Weak,
     Goal,
 }
 
@@ -42,8 +44,9 @@ pub fn parse(tokens: &[Token], diags: &mut Vec<Diagnostic>) -> Program {
             }),
             Section::Rules => p.rule_or_fact(&mut prog),
             Section::Restrictions => p.restriction().map(|r| prog.restrictions.push(r)),
+            Section::Weak => p.weak().map(|w| prog.weaks.push(w)),
             Section::Goal => p.goal().map(|a| prog.goals.push(a)),
-            Section::None => p.err("expected a section: declare, facts, rules or restrictions"),
+            Section::None => p.err("expected a section: declare, facts, rules, restrictions or weak"),
         };
         if res.is_err() {
             p.recover(start);
@@ -181,6 +184,7 @@ impl Parser<'_> {
             "facts" => Some(Section::Facts),
             "rules" => Some(Section::Rules),
             "restrictions" => Some(Section::Restrictions),
+            "weak" => Some(Section::Weak),
             "goal" => Some(Section::Goal),
             _ => None,
         }
@@ -332,6 +336,23 @@ impl Parser<'_> {
         let body = self.body()?;
         let end = self.end_of_item()?;
         Ok(Restriction { message, body, span: start.join(end) })
+    }
+
+    /// `penalty(weight) :- body;` or `penalty(weight, level) :- body;`
+    fn weak(&mut self) -> PResult<Weak> {
+        let start = self.span();
+        let a = self.atom()?;
+        if !a.name.eq_ignore_ascii_case("penalty") || !(1..=2).contains(&a.args.len()) {
+            let msg = "a weak constraint is 'penalty(weight) :- body;' or 'penalty(weight, level) :- body;'";
+            self.diags.push(Diagnostic::error(a.span, msg));
+            return Err(());
+        }
+        self.expect(&Tok::ColonDash, "':-'")?;
+        let body = self.body()?;
+        let end = self.end_of_item()?;
+        let mut args = a.args.into_iter();
+        let weight = args.next().expect("one or two arguments");
+        Ok(Weak { weight, level: args.next(), body, span: start.join(end) })
     }
 
     fn atom(&mut self) -> PResult<Atom> {

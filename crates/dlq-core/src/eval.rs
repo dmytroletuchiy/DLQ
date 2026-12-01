@@ -17,7 +17,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use crate::compile::{AggKind, ArgOp, CRule, CompileOptions, Compiled, Delta, HeadArg, Plan, Step, Stratum, compile, eval};
+use crate::compile::{AggKind, ArgOp, CExpr, CRule, CompileOptions, Compiled, Delta, HeadArg, Plan, Step, Stratum, compile, eval};
 use crate::data::ExtTable;
 use crate::diag::{Diagnostic, LineIndex, Span, has_errors};
 use crate::lexer;
@@ -123,6 +123,8 @@ pub struct AnswerView {
 pub struct ModelView {
     pub relations: Vec<RelationView>,
     pub answers: Vec<AnswerView>,
+    /// The weak constraints' cost, (level, weight) per level, the highest level first.
+    pub cost: Vec<(i64, i64)>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -132,6 +134,8 @@ pub struct SearchStats {
     pub leaves: usize,
     pub rejected_by_restrictions: usize,
     pub rejected_by_persistence: usize,
+    /// Models dropped because the weak constraints found cheaper ones.
+    pub costlier: usize,
     /// False when a limit cut the search short.
     pub complete: bool,
 }
@@ -151,9 +155,11 @@ pub enum TraceEvent {
     Fire { depth: usize, pred: String, row: Vec<Value> },
     /// The state reached was explored before, by another order.
     Seen { depth: usize },
-    /// The order ended in a model (`index` into the models); `new` is false
-    /// for a model another order found before.
-    Model { depth: usize, index: usize, new: bool },
+    /// The order ended in a model: `index` numbers the distinct models in
+    /// the order the search found them (the index into the models when no
+    /// weak constraint drops any); `new` is false for a model another order
+    /// found before; `cost` is a new model's cost under the weak constraints.
+    Model { depth: usize, index: usize, new: bool, cost: Vec<(i64, i64)> },
     /// The order ended in an outcome the restrictions reject (their messages, joined by `; `).
     Restriction { depth: usize, message: String },
     /// The order ended in an outcome where a `~[..]` this rule relied on no longer holds.
@@ -175,6 +181,8 @@ pub struct Outcome {
     pub relations: Vec<RelationView>,
     pub answers: Vec<AnswerView>,
     pub models: Vec<ModelView>,
+    /// The weak constraints' cost of the model (of the first model, in a search).
+    pub cost: Vec<(i64, i64)>,
     pub search: Option<SearchStats>,
     pub trace: Option<SearchTrace>,
     /// The program's rules, numbered as in the graphs and in `from`.
@@ -363,6 +371,12 @@ impl<'c> Engine<'c> {
             }
         }
         out.violations = self.restrictions();
+        match self.cost() {
+            Ok(cost) => out.cost = cost,
+            Err(m) => {
+                out.stopped.get_or_insert(m);
+            }
+        }
         out.answers = self.answers();
         out.ran = true;
         out.steps = step;
@@ -551,6 +565,49 @@ impl<'c> Engine<'c> {
             });
         }
         violations
+    }
+
+    /// The model's cost under the weak constraints: per level, the sum of
+    /// the weights of the distinct ways their bodies hold; (level, weight),
+    /// the highest level first. Empty when there are no weak constraints.
+    pub fn cost(&self) -> Result<Vec<(i64, i64)>, String> {
+        let mut seen = std::collections::HashSet::new();
+        let mut total: std::collections::BTreeMap<i64, i64> = std::collections::BTreeMap::new();
+        let mut error = None;
+        for (k, w) in self.c.weaks.iter().enumerate() {
+            // a level that does not depend on the body is shown even at no cost
+            let fixed = w.level.as_ref().map_or(Ok(Value::Int(1)), |l| eval(l, &vec![None; w.nslots]));
+            if let Ok(Value::Int(level)) = fixed {
+                total.entry(level).or_insert(0);
+            }
+            let ctx = Ctx { same: &[], delta: None, cutoff: None, span: w.span, errors: &self.errors };
+            let mut env = vec![None; w.nslots];
+            exec(&w.plan, 0, &self.rels, &ctx, &mut env, &mut [], &mut |env, _| {
+                let int = |e: &CExpr, what: &str| match eval(e, env) {
+                    Ok(Value::Int(i)) => Ok(i),
+                    Ok(v) => Err(format!("the {what} of a penalty must be an integer, not {v}")),
+                    Err(m) => Err(m),
+                };
+                let weight = int(&w.weight, "weight");
+                let level = w.level.as_ref().map_or(Ok(1), |l| int(l, "level"));
+                let (weight, level) = match (weight, level) {
+                    (Ok(a), Ok(b)) => (a, b),
+                    (Err(m), _) | (_, Err(m)) => {
+                        error = Some(m);
+                        return false;
+                    }
+                };
+                let key: Vec<Value> = w.keys.iter().map(|&s| env[s].clone().unwrap_or(Value::Int(0))).collect();
+                if seen.insert((k, weight, level, key)) {
+                    *total.entry(level).or_insert(0) += weight;
+                }
+                true
+            });
+            if let Some(m) = error {
+                return Err(m);
+            }
+        }
+        Ok(total.into_iter().rev().collect())
     }
 
     pub fn answers(&self) -> Vec<AnswerView> {
@@ -836,4 +893,14 @@ fn visit(
         }
     }
     more
+}
+
+/// Compares two costs of the weak constraints: the higher levels first, a
+/// level missing from one counting as weight 0 there.
+pub fn compare_cost(a: &[(i64, i64)], b: &[(i64, i64)]) -> std::cmp::Ordering {
+    let weight = |c: &[(i64, i64)], level: i64| c.iter().find(|x| x.0 == level).map_or(0, |x| x.1);
+    let mut levels: Vec<i64> = a.iter().chain(b).map(|x| x.0).collect();
+    levels.sort_unstable_by(|x, y| y.cmp(x));
+    levels.dedup();
+    levels.iter().map(|&l| weight(a, l).cmp(&weight(b, l))).find(|o| o.is_ne()).unwrap_or(std::cmp::Ordering::Equal)
 }

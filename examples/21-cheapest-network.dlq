@@ -1,0 +1,26 @@
+// mode: search
+// picture: pick cover ground
+// The monitoring network of Appendix G once more: the cheapest set of
+// points that covers the network. Example 03 computes it as the
+// dissertation does - candidate sets numbered by the counter, their costs
+// and the least of them by aggregates; example 04 finds every maximal set
+// by model search. Here a weak constraint costs each set its points, and
+// the search keeps only the cheapest: p2 and p4, cost 5.
+
+declare
+    point(pnt string, cost int) ext;
+    cover(beg string, end_ string) ext;
+    ground(pnt string);
+
+facts
+    point('p1', 4); point('p2', 3); point('p3', 5); point('p4', 2); point('p5', 3);
+    cover('p1', 'p2'); cover('p2', 'p1');
+    cover('p2', 'p3'); cover('p3', 'p2');
+    cover('p3', 'p4'); cover('p4', 'p3');
+    cover('p4', 'p5'); cover('p5', 'p4');
+
+rules
+    ground(X) :- point(X, _), ~[ ground(Y), cover(X, Y) ];
+
+weak
+    penalty(C) :- ground(X), point(X, C);

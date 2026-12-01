@@ -84,7 +84,7 @@
 
   // ---- editor ----
 
-  const KEYWORDS = new Set(['declare', 'facts', 'rules', 'restrictions', 'goal', 'ext', 'counter', 'int', 'integer', 'real', 'date', 'string']);
+  const KEYWORDS = new Set(['declare', 'facts', 'rules', 'restrictions', 'weak', 'goal', 'ext', 'counter', 'int', 'integer', 'real', 'date', 'string']);
   const BUILTINS = new Set(['lt', 'gt', 'le', 'ge', 'eq', 'ne', 'incorr_db', 'abs', 'min', 'max', 'mod', 'str', 'len', 'concat', 'count', 'sum', 'avg']);
   const TOKEN = /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:[^'\n]|'')*'?|"(?:[^"\n]|"")*"?|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|[\p{L}_][\p{L}\p{N}_]*|:-|\?-|[~[\]{}()]|[,;+\-*/^?]/gu;
 
@@ -237,6 +237,11 @@
     showResult(r, ms);
   }
 
+  /** The weak constraints' cost: "0 at level 2, 6 at level 1". */
+  function costText(cost) {
+    return cost.map((c) => `${c.weight} at level ${c.level}`).join(', ');
+  }
+
   function showResult(r, ms) {
     const summary = $('summary');
     const errors = r.diagnostics.filter((d) => d.severity === 'error').length;
@@ -261,8 +266,9 @@
     if (r.search) {
       const s = r.search;
       if (activeModel >= r.models.length) activeModel = 0;
-      summary.innerHTML = `<strong>${r.models.length}</strong> model(s)${s.complete ? '' : ' (search incomplete)'} · ${s.states} states · ${s.leaves} leaves`
-        + ` · rejected: ${s.rejectedByRestrictions} by restrictions, ${s.rejectedByPersistence} by persistence · ${ms.toFixed(1)} ms`
+      const best = r.models[activeModel]?.cost?.length ? ` · cost ${costText(r.models[activeModel].cost)}` : '';
+      summary.innerHTML = `<strong>${r.models.length}</strong> ${s.costlier ? 'cheapest ' : ''}model(s)${s.complete ? '' : ' (search incomplete)'}${best} · ${s.states} states · ${s.leaves} leaves`
+        + ` · rejected: ${s.rejectedByRestrictions} by restrictions, ${s.rejectedByPersistence} by persistence${s.costlier ? `, ${s.costlier} costlier` : ''} · ${ms.toFixed(1)} ms`
         + ` · strata: <span class="strata">${esc(strata)}</span>${stopped}`;
       modelsEl.replaceChildren();
       if (r.models.length) {
@@ -273,6 +279,7 @@
           const b = document.createElement('button');
           b.type = 'button';
           b.textContent = String(i + 1);
+          if (r.models[i].cost?.length) b.title = `cost ${costText(r.models[i].cost)}`;
           b.className = i === activeModel ? 'active' : '';
           b.addEventListener('click', () => { activeModel = i; showResult(r, ms); });
           return b;
@@ -285,7 +292,7 @@
       setStatus(r.models.length ? `${r.models.length} model(s)` : 'no models', r.models.length === 0);
     } else {
       modelsEl.hidden = true;
-      summary.innerHTML = `<strong>${r.steps}</strong> steps · <strong>${r.facts}</strong> facts · ${ms.toFixed(1)} ms`
+      summary.innerHTML = `<strong>${r.steps}</strong> steps · <strong>${r.facts}</strong> facts${r.cost?.length ? ` · cost ${costText(r.cost)}` : ''} · ${ms.toFixed(1)} ms`
         + ` · strata: <span class="strata">${esc(strata)}</span>${stopped}`;
       rels = [...r.relations.filter((x) => !x.ext), ...r.relations.filter((x) => x.ext)];
       answers = r.answers;
@@ -1251,7 +1258,7 @@
     ['sum', 'sum(X): aggregate, in a head'],
     ['avg', 'avg(X): aggregate, in a head'],
   ];
-  const SECTIONS = ['declare', 'facts', 'rules', 'restrictions', 'goal'];
+  const SECTIONS = ['declare', 'facts', 'rules', 'restrictions', 'weak', 'goal'];
   const WORD_END = /[\p{L}_][\p{L}\p{N}_]*$/u;
 
   const popup = document.createElement('ul');
@@ -1283,7 +1290,7 @@
     const before = text.slice(0, pos);
     const prefix = WORD_END.exec(before)?.[0] ?? '';
     const head = before.slice(0, pos - prefix.length);
-    const sections = [...head.matchAll(/(?:^|\n)[ \t]*(declare|facts|rules|restrictions|goal)\b(?![ \t]*\()/gi)];
+    const sections = [...head.matchAll(/(?:^|\n)[ \t]*(declare|facts|rules|restrictions|weak|goal)\b(?![ \t]*\()/gi)];
     const section = sections.length ? sections[sections.length - 1][1].toLowerCase() : '';
     return { pos, start: pos - prefix.length, prefix, head, section, text };
   }
@@ -1322,6 +1329,7 @@
       add(p.name, `${p.name}(${p.fields.map((f) => `${f.name} ${f.type}`).join(', ')})${p.ext ? ' ext' : ''}`, `${p.name}(`, 'predicate');
     }
     if (section === 'restrictions') add('incorr_db', 'incorr_db(message) :- body; reports a violation', 'incorr_db(', 'restriction');
+    if (section === 'weak') add('penalty', 'penalty(weight, level) :- body; a cost for each way the body holds', 'penalty(', 'restriction');
     if (section !== 'declare') {
       COMPARISONS.forEach(([n, d]) => add(n, d, `${n}(`, 'comparison'));
       FUNCTIONS.forEach(([n, d]) => add(n, d, `${n}(`, 'function'));

@@ -14,6 +14,9 @@
 //!   is required of every `~{..}`;
 //! * the restrictions must hold.
 //!
+//! With weak constraints the search goes on over every derivation order and
+//! keeps only the models of the least cost (see [`crate::eval::compare_cost`]).
+//!
 //! The surviving outcomes are the models. For programs without counters these
 //! are the answer sets of the program read with `~` as negation as failure
 //! (computation-based characterization). States and models are compared up
@@ -25,7 +28,7 @@ use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
 use crate::compile::{AttrKind, Step};
-use crate::eval::{Derived, Engine, Mark, ModelView, Outcome, SearchStats, SearchTrace, TraceEvent, sources};
+use crate::eval::{Derived, Engine, Mark, ModelView, Outcome, SearchStats, SearchTrace, TraceEvent, compare_cost, sources};
 use crate::value::Value;
 
 pub(crate) fn run(engine: &mut Engine, stable: bool, out: &mut Outcome) {
@@ -42,6 +45,7 @@ pub(crate) fn run(engine: &mut Engine, stable: bool, out: &mut Outcome) {
         stopped: None,
         serial: 0,
         trace,
+        found: 0,
     };
     let start = s.eng.mark();
     s.explore();
@@ -52,6 +56,7 @@ pub(crate) fn run(engine: &mut Engine, stable: bool, out: &mut Outcome) {
     out.relations = engine.views(true).into_iter().filter(|r| r.ext).collect();
     out.facts = models.first().map_or(0, |m| m.relations.iter().map(|r| r.rows.len()).sum());
     out.answers = models.first().map(|m| m.answers.clone()).unwrap_or_default();
+    out.cost = models.first().map(|m| m.cost.clone()).unwrap_or_default();
     out.models = models;
     out.search = Some(stats);
     out.trace = trace;
@@ -76,8 +81,10 @@ struct Search<'e, 'c> {
     eng: &'e mut Engine<'c>,
     stable: bool,
     memo: HashSet<u64>,
-    /// Each model's key and its index in `models`.
+    /// Each distinct model's key and its number in the order found.
     model_keys: HashMap<u64, usize>,
+    /// Distinct models found so far (some dropped by the weak constraints).
+    found: usize,
     fired: Vec<Fired>,
     fired_keys: HashSet<(usize, Vec<u32>)>,
     models: Vec<ModelView>,
@@ -257,13 +264,34 @@ impl Search<'_, '_> {
         }
         let key = self.model_key();
         if let Some(&index) = self.model_keys.get(&key) {
-            self.record(|depth| TraceEvent::Model { depth, index, new: false });
+            self.record(|depth| TraceEvent::Model { depth, index, new: false, cost: Vec::new() });
             return true;
         }
-        let index = self.models.len();
+        let index = self.found;
+        self.found += 1;
         self.model_keys.insert(key, index);
-        self.record(|depth| TraceEvent::Model { depth, index, new: true });
-        self.models.push(ModelView { relations: self.eng.views(false), answers: self.eng.answers() });
+        let cost = match self.eng.cost() {
+            Ok(c) => c,
+            Err(m) => {
+                self.stopped = Some(m);
+                return false;
+            }
+        };
+        let shown = cost.clone();
+        self.record(|depth| TraceEvent::Model { depth, index, new: true, cost: shown });
+        // the weak constraints: keep the cheapest models only
+        match self.models.first().map(|m| compare_cost(&cost, &m.cost)) {
+            Some(std::cmp::Ordering::Greater) => {
+                self.stats.costlier += 1;
+                return true;
+            }
+            Some(std::cmp::Ordering::Less) => {
+                self.stats.costlier += self.models.len();
+                self.models.clear();
+            }
+            _ => {}
+        }
+        self.models.push(ModelView { relations: self.eng.views(false), answers: self.eng.answers(), cost });
         if self.models.len() >= self.eng.opts.max_models {
             self.stats.complete = false;
             self.stopped = Some(format!("search stopped after {} models (the limit)", self.models.len()));

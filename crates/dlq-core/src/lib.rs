@@ -23,4 +23,4 @@ pub mod store;
 pub mod value;
 
 pub use data::ExtTable;
-pub use eval::{AnswerView, ModelView, Options, Outcome, RelationView, RuleInfo, RunMode, SearchStats, SearchTrace, TraceEvent, run};
+pub use eval::{AnswerView, ModelView, Options, Outcome, RelationView, RuleInfo, RunMode, SearchStats, SearchTrace, TraceEvent, compare_cost, run};

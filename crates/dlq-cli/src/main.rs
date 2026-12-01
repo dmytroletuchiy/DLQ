@@ -225,21 +225,22 @@ fn print_text(cli: &Cli, src: &str, out: &dlq_core::Outcome, ms: f64) {
     };
     if let Some(st) = &out.search {
         for (i, m) in out.models.iter().enumerate() {
-            println!("=== model {} of {}", i + 1, out.models.len());
+            println!("=== model {} of {}{}", i + 1, out.models.len(), cost_text(&m.cost));
             show(&m.relations, &m.answers);
         }
         println!(
-            "search: {} model(s), {} state(s), {} leaf(s); rejected by restrictions {}, by persistence {}{}",
+            "search: {} model(s), {} state(s), {} leaf(s); rejected by restrictions {}, by persistence {}{}{}",
             out.models.len(),
             st.states,
             st.leaves,
             st.rejected_by_restrictions,
             st.rejected_by_persistence,
+            if st.costlier > 0 { format!("; {} costlier model(s) dropped", st.costlier) } else { String::new() },
             if st.complete { "" } else { " (incomplete)" }
         );
     } else {
         show(&out.relations, &out.answers);
-        println!("{} steps, {} facts", out.steps, out.facts);
+        println!("{} steps, {} facts{}", out.steps, out.facts, cost_text(&out.cost));
     }
     if let Some(m) = &out.stopped {
         println!("{m}");
@@ -248,6 +249,15 @@ fn print_text(cli: &Cli, src: &str, out: &dlq_core::Outcome, ms: f64) {
         println!("restriction violated: {v}");
     }
     println!("{ms:.1} ms");
+}
+
+/// `, cost 0 at level 2, 6 at level 1`, or nothing without weak constraints.
+fn cost_text(cost: &[(i64, i64)]) -> String {
+    if cost.is_empty() {
+        return String::new();
+    }
+    let parts: Vec<String> = cost.iter().map(|(l, w)| format!("{w} at level {l}")).collect();
+    format!(", cost {}", parts.join(", "))
 }
 
 fn print_table(title: &str, columns: &[String], rows: &[Vec<Value>], steps: Option<&Vec<u32>>) {

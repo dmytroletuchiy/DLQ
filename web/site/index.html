@@ -100,6 +100,9 @@
         <p><code>count</code>, <code>sum</code>, <code>min</code>, <code>max</code>, <code>avg</code> in rule heads, grouped by the other columns.</p></div>
       <div class="card"><h3>Restrictions and goals</h3>
         <p>Integrity constraints with messages, and a goal that computes only what it depends on.</p></div>
+      <div class="card"><h3>Weak constraints <span class="tag">new</span></h3>
+        <p><code>penalty(weight, level) :- body;</code> gives a model a cost for each way the body holds;
+          model search keeps the cheapest models, the higher level first.</p></div>
       <div class="card"><h3>Data</h3>
         <p>Facts from CSV files or SQLite databases; results as an SQL script or CSV.</p></div>
     </div>
@@ -141,15 +144,14 @@
   <section id="new">
     <h2>New since 2004</h2>
     <p>The dissertation defined the language and its step-wise evaluation; they stay as they were.
-      Everything added since then is listed here, the newest first, and what is planned next.</p>
-    <h3 class="new-year">Planned</h3>
-    <ul class="changes">
-      <li><strong>Weak constraints.</strong> Give each model the search finds a cost, and keep only the
-        cheapest ones, as DLV's weak constraints do. Today the cheapest alternative is chosen inside one
-        model, with the counter and aggregates, as the dissertation does it.</li>
-    </ul>
+      Everything added since then is listed here, the newest first.</p>
     <h3 class="new-year">2026</h3>
     <ul class="changes">
+      <li><strong>Weak constraints</strong>, as in DLV: a <code>weak</code> section of
+        <code>penalty(weight, level) :- body;</code> items. Each distinct way a body holds adds its weight
+        to the model's cost at its level, and model search keeps only the cheapest models, comparing the
+        higher levels first. The dissertation's way remains: alternatives kept apart inside one model by
+        the counter and compared by aggregates.</li>
       <li><strong>A standalone engine.</strong> Written from scratch in Rust: it evaluates programs
         itself instead of translating them into SQL for a database server, and it runs in the browser.</li>
       <li><strong>Model search</strong>, a second evaluation mode. It tries every order of deriving

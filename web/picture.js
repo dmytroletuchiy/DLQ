@@ -20,6 +20,9 @@
 //       drawn bold; one model after another
 //   // picture: pick cover ground
 //       a graph cover(a, b); the nodes of a model's ground(node) filled
+//   // picture: arcs edge in_tree root
+//       a weighted directed graph edge(a, b, cost?); a model's in_tree(a, b, ..)
+//       arcs drawn bold; root(node) ringed
 //   // picture: tree parent ancestor generation
 //       a tree of parent(a, b, label?); a closure relation (or -) as curved
 //       arrows step by step; badge relations (node, value) under the nodes
@@ -51,7 +54,7 @@
 //       candidate spanning trees of edge(from, to, cost): each tree's
 //       arc(tree, from, to, cost) and its cost, then the cheapest
 //
-// colouring, seating, matching and pick can also play the search that found
+// colouring, seating, matching, pick and arcs can also play the search that found
 // the models: every choice, dead end and model in turn, beside the tree of
 // the search (the result's trace).
 //
@@ -318,7 +321,7 @@
       const run = runs[f.m];
       if (f.k === 0) return `${label(f.m)}: the map before it is coloured`;
       const x = run[f.k - 1];
-      return `${label(f.m)}: ${x.node} takes ${x.colour}${f.k === run.length ? ' — every region coloured' : ''}`;
+      return `${label(f.m)}: ${x.node} takes ${x.colour}${f.k === run.length ? ` — every region coloured${costNote(modelCost(result, f.m)).replace(' — ', ', ')}` : ''}`;
     };
 
     function draw(ctx, w, h, i, p, th) {
@@ -515,7 +518,8 @@
         ctx.arc(cx, cy, R, 0, 2 * Math.PI);
         ctx.fillStyle = th.line;
         ctx.fill();
-        haloText(ctx, `table ${t}`, cx, cy, Math.max(12, Math.round(R * 0.22)), th, '600', th.muted);
+        // a numbered table is 'table 2'; a named group keeps its name
+        haloText(ctx, /^\d+$/.test(t) ? `table ${t}` : t, cx, cy, Math.max(12, Math.round(R * 0.22)), th, '600', th.muted);
       }
       // friends and foes are joined once both sit down
       const seated = (x) => now.has(x) || (next !== null && next.has(x));
@@ -536,7 +540,7 @@
     const frames = Math.max(1, seatings.length);
     const caption = (i) => (!seatings.length
       ? 'No seating was found'
-      : `${result.search ? `Seating ${i + 1} of ${seatings.length}` : 'The seating'}: ${tables.map((t) => `table ${t}: ${people.filter((x) => seatings[i].get(x) === t).join(', ')}`).join(' · ')}`);
+      : `${result.search ? `Seating ${i + 1} of ${seatings.length}` : 'The seating'}: ${tables.map((t) => `${/^\d+$/.test(t) ? 'table ' : ''}${t}: ${people.filter((x) => seatings[i].get(x) === t).join(', ')}`).join(' · ')}${costNote(modelCost(result, i))}`);
 
     function draw(ctx, w, h, i, p, th) {
       if (!seatings.length) return;
@@ -590,7 +594,7 @@
     const models = result.search ? result.models.map((_, i) => relationsOf(result, i)) : [first];
     const chosen = models.map((rels) => pairsOf(need(rels, chosenName).rows));
     const caption = (i) => (chosen.length
-      ? `${result.search ? `Model ${i + 1} of ${chosen.length}` : 'The model'}: ${[...chosen[i]].join(', ') || 'no pairs'}`
+      ? `${result.search ? `Model ${i + 1} of ${chosen.length}` : 'The model'}: ${[...chosen[i]].join(', ') || 'no pairs'}${costNote(modelCost(result, i))}`
       : 'No model was found');
     return {
       frames: Math.max(1, chosen.length),
@@ -646,7 +650,7 @@
     return {
       frames: Math.max(1, picked.length),
       caption: (i) => (picked.length
-        ? `${result.search ? `Model ${i + 1} of ${picked.length}` : 'The model'}: ${[...picked[i]].join(', ') || 'nothing'} picked`
+        ? `${result.search ? `Model ${i + 1} of ${picked.length}` : 'The model'}: ${[...picked[i]].join(', ') || 'nothing'} picked${costNote(modelCost(result, i))}`
         : 'No model was found'),
       draw: (ctx, w, h, i, p, th) => drawPicked(ctx, w, h, picked[i] ?? new Set(), picked[i + 1] ?? null, p, th),
     };
@@ -711,6 +715,19 @@
     ctx.fill();
   }
 
+  /** The weak constraints' cost of model i (or of the one model computed). */
+  const modelCost = (result, i) => (result.search ? result.models?.[i]?.cost : result.cost) ?? [];
+  /** " — cost 6" or " — cost 0 at level 2, 6 at level 1"; nothing without weak constraints. */
+  const costNote = (cost) => (cost && cost.length
+    ? ` — cost ${cost.map((c) => (cost.length > 1 ? `${c.weight} at level ${c.level}` : String(c.weight))).join(', ')}`
+    : '');
+  /** Compares two costs: the higher levels first (as the engine does). */
+  function compareCost(a, b) {
+    const weight = (c, l) => c.find((x) => x.level === l)?.weight ?? 0;
+    const levels = [...new Set([...a, ...b].map((x) => x.level))].sort((x, y) => y - x);
+    for (const l of levels) if (weight(a, l) !== weight(b, l)) return weight(a, l) - weight(b, l);
+    return 0;
+  }
   const num = (v) => (typeof v === 'number' && !Number.isInteger(v) ? String(Math.round(v * 100) / 100) : String(v));
   const listed = (items, most = 6) => (items.length > most ? `${items.slice(0, most).join(', ')}, … (${items.length})` : items.join(', '));
   const byName = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
@@ -1182,6 +1199,56 @@
     return { frames, caption, draw };
   }
 
+  // ---- arcs chosen on a weighted graph ----
+
+  // edge(a, b, cost?) a directed graph; chosen(a, b, ..) the arcs a model
+  // takes, drawn bold; root(node) ringed. One model after another, or the
+  // search that found them.
+  function arcs(result, args, opts = {}) {
+    const [edgeName = 'edge', chosenName = 'chosen', rootName = '-'] = args;
+    const first = relationsOf(result, 0);
+    const edges = need(first, edgeName).rows.map((r) => ({ a: String(r[0]), b: String(r[1]), c: r.length > 2 ? num(r[2]) : null }));
+    const nodes = [...new Set(edges.flatMap((e) => [e.a, e.b]))];
+    const root = rootName !== '-' ? first.find((x) => x.name === rootName)?.rows[0]?.[0] : undefined;
+    const at = layoutGraph(nodes, edges.map((e) => [e.a, e.b]));
+    const chosenOf = (rows) => new Set(rows.map((r) => `${r[0]}>${r[1]}`));
+
+    function drawArcs(ctx, w, h, now, next, p, th) {
+      const r = Math.max(18, Math.min(30, Math.min(w, h) / (nodes.length * 2.2)));
+      const xy = placer(at, w, h, Math.max(r + 10, Math.min(w, h) * 0.12));
+      const q = next ? ease(p) : 0;
+      for (const e of edges) {
+        const key = `${e.a}>${e.b}`;
+        const was = now.has(key);
+        const will = next ? next.has(key) : was;
+        const on = was ? (will ? 1 : 1 - q) : will ? q : 0;
+        const colour = on > 0.5 ? GREEN : th.muted;
+        const mid = link(ctx, xy(e.a), xy(e.b), r, colour, 1.3 + 3 * on, true, on > 0 ? null : [5, 5]);
+        if (e.c !== null) haloText(ctx, e.c, mid[0], mid[1], Math.max(13, Math.round(r * 0.55)), th, '700', colour);
+      }
+      for (const v of nodes) node(ctx, ...xy(v), r, v, th, String(v) === String(root) ? th.line : th.panel, String(v) === String(root));
+    }
+
+    if (opts.film) {
+      return film(result, {
+        state: (facts) => chosenOf(facts.filter((f) => f.pred === chosenName).map((f) => f.row)),
+        draw: drawArcs,
+        describe: (f) => (f.pred === chosenName ? `take the arc ${f.row[0]} → ${f.row[1]}` : null),
+      });
+    }
+
+    const models = result.search ? result.models.map((_, i) => relationsOf(result, i)) : [first];
+    const chosen = models.map((rels) => chosenOf(need(rels, chosenName).rows));
+    const caption = (i) => (chosen.length
+      ? `${result.search ? `Model ${i + 1} of ${chosen.length}` : 'The model'}: ${[...chosen[i]].map((k) => k.replace('>', ' → ')).join(', ')}${costNote(modelCost(result, i))}`
+      : 'No model was found');
+    return {
+      frames: Math.max(1, chosen.length),
+      caption,
+      draw: (ctx, w, h, i, p, th) => drawArcs(ctx, w, h, chosen[i] ?? new Set(), chosen[i + 1] ?? null, p, th),
+    };
+  }
+
   // ---- the search as a film ----
 
   // The search's trace (result.trace) as a tree: each choice a node, each
@@ -1257,6 +1324,16 @@
       return states.get(i);
     };
     const factText = (f) => kind.describe(f) ?? `${f.pred}(${f.row.join(', ')})`;
+    // with weak constraints: each new model's cost against the cheapest so far
+    const verdict = new Map();
+    let cheapest = null;
+    frames.forEach((f, i) => {
+      const e = f.event;
+      if (e?.op !== 'model' || !e.new || !e.cost?.length) return;
+      const c = cheapest ? compareCost(e.cost, cheapest) : -1;
+      verdict.set(i, `${costNote(e.cost)}${c < 0 ? ' · the cheapest so far' : c === 0 ? ' · as cheap as the cheapest' : ' · costlier than the cheapest: dropped'}`);
+      if (c < 0) cheapest = e.cost;
+    });
     const ruleLabel = (k) => result.rules?.[k]?.label ?? `rule ${k + 1}`;
 
     const caption = (i) => {
@@ -1265,7 +1342,7 @@
       let text;
       if (!e) text = 'The search starts: nothing is chosen yet';
       else if (e.op === 'fire') text = `Try: ${factText(nodes[frames[i].node].fact)}${nodes[frames[i].node].joins ? ' — every way on was explored before' : ''}`;
-      else if (e.op === 'model') text = e.new ? `Model ${e.index + 1} found` : `Model ${e.index + 1} again, by another order`;
+      else if (e.op === 'model') text = e.new ? `Model ${e.index + 1} found${verdict.get(i) ?? ''}` : `Model ${e.index + 1} again, by another order`;
       else if (e.op === 'restriction') text = `Dead end: ${e.message} — back up`;
       else text = `Dead end: ${ruleLabel(e.rule)} relied on a ~[..] that no longer holds — back up`;
       if (last) text += trace.truncated ? ' · the film stops here; the search went on' : ` · search done: ${tally[i].models} model${tally[i].models === 1 ? '' : 's'}, ${tally[i].dead} dead end${tally[i].dead === 1 ? '' : 's'}`;
@@ -1274,7 +1351,9 @@
 
     const GOOD = '#30a46c';
     const BAD = '#e5484d';
-    const endColour = (n, th) => (!n.end ? th.muted : n.end.op === 'model' ? (n.end.new ? GOOD : '#8fd1ad') : BAD);
+    // a model is light green when found again, or dropped as costlier than the cheapest
+    const dropped = (e) => !!(cheapest && e.cost?.length && compareCost(e.cost, cheapest) > 0);
+    const endColour = (n, th) => (!n.end ? th.muted : n.end.op === 'model' ? (n.end.new && !dropped(n.end) ? GOOD : '#8fd1ad') : BAD);
 
     function drawTree(ctx, w, h, i, p, th) {
       const pad = 14;
@@ -1612,9 +1691,9 @@
     return { frames, caption, draw };
   }
 
-  const KINDS = { towers, colouring, stacks, seating, matching, pick, spread, paths, trees, tree, layers, groups, sets, teams, bars, search };
+  const KINDS = { towers, colouring, stacks, seating, matching, pick, arcs, spread, paths, trees, tree, layers, groups, sets, teams, bars, search };
   // the kinds that can also play the search that found the models
-  const FILMS = new Set(['colouring', 'seating', 'matching', 'pick']);
+  const FILMS = new Set(['colouring', 'seating', 'matching', 'pick', 'arcs']);
 
   // ---- the public face ----
 

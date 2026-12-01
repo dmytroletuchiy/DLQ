@@ -43,15 +43,19 @@ pub fn to_json(src: &str, o: &Outcome, sql: Option<&str>) -> String {
         relations(&mut s, &m.relations);
         s.push_str(",\"answers\":");
         answers(&mut s, &m.answers);
+        s.push_str(",\"cost\":");
+        cost(&mut s, &m.cost);
         s.push('}');
     }
-    s.push_str("],\"search\":");
+    s.push_str("],\"cost\":");
+    cost(&mut s, &o.cost);
+    s.push_str(",\"search\":");
     match &o.search {
         Some(st) => {
             let _ = write!(
                 s,
-                "{{\"states\":{},\"leaves\":{},\"rejectedByRestrictions\":{},\"rejectedByPersistence\":{},\"complete\":{}}}",
-                st.states, st.leaves, st.rejected_by_restrictions, st.rejected_by_persistence, st.complete
+                "{{\"states\":{},\"leaves\":{},\"rejectedByRestrictions\":{},\"rejectedByPersistence\":{},\"costlier\":{},\"complete\":{}}}",
+                st.states, st.leaves, st.rejected_by_restrictions, st.rejected_by_persistence, st.costlier, st.complete
             );
         }
         None => s.push_str("null"),
@@ -108,7 +112,7 @@ pub fn graph(s: &mut String, g: &Rendered) {
 }
 
 /// The search's film: `{truncated, events: [{op, depth, ..}]}`, an event being
-/// `fire` (pred, row), `seen`, `model` (index, new), `restriction` (message)
+/// `fire` (pred, row), `seen`, `model` (index, new, cost), `restriction` (message)
 /// or `persistence` (rule).
 fn trace(s: &mut String, t: &SearchTrace) {
     let _ = write!(s, "{{\"truncated\":{},\"events\":[", t.truncated);
@@ -128,8 +132,10 @@ fn trace(s: &mut String, t: &SearchTrace) {
             TraceEvent::Seen { depth } => {
                 let _ = write!(s, "{{\"op\":\"seen\",\"depth\":{depth}}}");
             }
-            TraceEvent::Model { depth, index, new } => {
-                let _ = write!(s, "{{\"op\":\"model\",\"depth\":{depth},\"index\":{index},\"new\":{new}}}");
+            TraceEvent::Model { depth, index, new, cost: c } => {
+                let _ = write!(s, "{{\"op\":\"model\",\"depth\":{depth},\"index\":{index},\"new\":{new},\"cost\":");
+                cost(s, c);
+                s.push('}');
             }
             TraceEvent::Restriction { depth, message } => {
                 let _ = write!(s, "{{\"op\":\"restriction\",\"depth\":{depth},\"message\":");
@@ -142,6 +148,16 @@ fn trace(s: &mut String, t: &SearchTrace) {
         }
     }
     s.push_str("]}");
+}
+
+/// The weak constraints' cost: `[{level, weight}]`, the highest level first.
+fn cost(s: &mut String, c: &[(i64, i64)]) {
+    s.push('[');
+    for (i, (level, weight)) in c.iter().enumerate() {
+        comma(s, i);
+        let _ = write!(s, "{{\"level\":{level},\"weight\":{weight}}}");
+    }
+    s.push(']');
 }
 
 fn comma(s: &mut String, i: usize) {

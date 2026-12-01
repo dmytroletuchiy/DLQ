@@ -20,7 +20,8 @@ DLQ extends stratified Datalog with **quantifier expressions (attributives)**:
 
 the system type **`counter`**, which numbers each derived fact, **aggregates**
 in rule heads (`count`, `sum`, `min`, `max`, `avg`, grouped by the other head
-columns), **restrictions** (`incorr_db(msg) :- body;`) and a **goal**
+columns), **restrictions** (`incorr_db(msg) :- body;`), **weak constraints**
+(`penalty(weight, level) :- body;`, see below) and a **goal**
 (`goal ?- p(X, 'a');`).
 
 ```
@@ -45,22 +46,22 @@ the Towers of Hanoi and the blocks world, by step-wise evaluation alone. And
 examples of the DLV User Manual stated in DLQ: map colouring with brave and
 cautious answers, the Cartoons Co. aggregates, a minimum spanning tree and team
 building (weak constraints as aggregates over alternatives the counter keeps
-apart), and seating.
+apart), and seating. With weak constraints: the same team building and
+spanning tree as DLV states them, and the cheapest monitoring network.
 
 ## New since 2004
 
 The dissertation defined the language and its step-wise evaluation; they stay
-as they were. Everything added since then is listed here, the newest first,
-and what is planned next.
-
-**Planned**
-
-- **Weak constraints.** Give each model the search finds a cost, and keep only
-  the cheapest ones, as DLV's weak constraints do. Today the cheapest
-  alternative is chosen inside one model, with the counter and aggregates, as
-  the dissertation does it.
+as they were. Everything added since then is listed here, the newest first.
 
 **2026**
+
+- **Weak constraints**, as in DLV: a `weak` section of
+  `penalty(weight, level) :- body;` items. Each distinct way a body holds adds
+  its weight to the model's cost at its level, and model search keeps only the
+  cheapest models, comparing the higher levels first. The dissertation's way
+  remains: alternatives kept apart inside one model by the counter and
+  compared by aggregates.
 
 - **A standalone engine.** Written from scratch in Rust: it evaluates programs
   itself instead of translating them into SQL for a database server, and it
@@ -159,6 +160,23 @@ up to counter renumbering. Limits: `--max-states`, `--max-models`,
 search went in: each choice (the fact it fired), each state it skipped as
 explored before, and how each order ended (a model, or a restriction or a
 `~[..]` that rejects it); the IDE plays it as a film.
+
+### Weak constraints (the `weak` section)
+
+```
+weak
+    penalty(1, 2) :- member(X, P), member(Y, P), ne(X, Y), married(X, Y);
+    penalty(C) :- in_tree(X, Y, C);          // level 1 when omitted
+```
+
+Each distinct way a body holds — a distinct binding of its named variables —
+adds the weight to the model's cost at the level (both integers; they may be
+variables of the body). Costs compare level by level, the highest first.
+Model search explores every derivation order and keeps only the models of the
+least cost (`--max-models` counts those); a computed model has its cost
+reported. Examples 19-21 use them; examples 16 and 17 reach the same answers
+the dissertation's way, by aggregates over alternatives the counter keeps
+apart.
 
 ## Safety notes
 

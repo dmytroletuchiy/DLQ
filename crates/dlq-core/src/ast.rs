@@ -95,6 +95,17 @@ pub struct Restriction {
     pub span: Span,
 }
 
+/// A weak constraint: `penalty(weight) :- body;` or `penalty(weight, level) :- body;`.
+/// Each distinct way the body holds adds the weight to the model's cost at
+/// the level (1 when omitted); model search keeps the cheapest models.
+#[derive(Clone, Debug)]
+pub struct Weak {
+    pub weight: Expr,
+    pub level: Option<Expr>,
+    pub body: Vec<Literal>,
+    pub span: Span,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BinOp {
     Add,
@@ -163,6 +174,8 @@ pub struct Program {
     pub facts: Vec<Atom>,
     pub rules: Vec<Rule>,
     pub restrictions: Vec<Restriction>,
+    /// The `weak` section: weak constraints.
+    pub weaks: Vec<Weak>,
     /// `goal ?- p(..);` — only what the goals depend on is computed.
     pub goals: Vec<Atom>,
     /// Per fact: its whole item, the trailing `;` included (for editors).

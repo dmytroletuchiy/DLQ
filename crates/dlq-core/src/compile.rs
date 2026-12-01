@@ -196,6 +196,19 @@ pub struct CRestriction {
     pub span: Span,
 }
 
+/// A compiled weak constraint.
+#[derive(Clone, Debug)]
+pub struct CWeak {
+    pub weight: CExpr,
+    pub level: Option<CExpr>,
+    /// The slots of the body's named variables: a way the body holds is one
+    /// violation per distinct binding of them.
+    pub keys: Vec<usize>,
+    pub nslots: usize,
+    pub plan: Plan,
+    pub span: Span,
+}
+
 #[derive(Clone, Debug)]
 pub struct CGoal {
     /// Named variables of the goal, in order of appearance.
@@ -236,6 +249,7 @@ pub struct Compiled {
     pub facts: Vec<(usize, Vec<Value>)>,
     pub rules: Vec<CRule>,
     pub restrictions: Vec<CRestriction>,
+    pub weaks: Vec<CWeak>,
     pub goals: Vec<CGoal>,
     /// Only the strata the goals (and restrictions) need, in order.
     pub strata: Vec<Stratum>,
@@ -281,6 +295,11 @@ pub fn compile(prog: &Program, opts: CompileOptions, diags: &mut Vec<Diagnostic>
         let mut probe = Vec::new();
         cx.check_body(&r.body, false, None, &mut probe, diags);
         collect_preds(&r.body, &ids, &mut needed_roots);
+    }
+    for w in &prog.weaks {
+        let mut probe = Vec::new();
+        cx.check_body(&w.body, false, None, &mut probe, diags);
+        collect_preds(&w.body, &ids, &mut needed_roots);
     }
     for g in &prog.goals {
         if let Some(p) = cx.pred(g, diags) {
@@ -333,6 +352,13 @@ pub fn compile(prog: &Program, opts: CompileOptions, diags: &mut Vec<Diagnostic>
             restrictions.push(cr);
         }
     }
+    let mut weaks = Vec::new();
+    for w in &prog.weaks {
+        let mut rc = RuleCompiler::new(&cx, &mut indexes, &comp, None);
+        if let Some(cw) = rc.weak(w, diags) {
+            weaks.push(cw);
+        }
+    }
     let mut goals = Vec::new();
     for g in &prog.goals {
         let mut rc = RuleCompiler::new(&cx, &mut indexes, &comp, None);
@@ -368,7 +394,7 @@ pub fn compile(prog: &Program, opts: CompileOptions, diags: &mut Vec<Diagnostic>
         .collect();
 
     let canon = canonical_columns(prog, &preds, &ids);
-    Some(Compiled { preds, facts, rules, restrictions, goals, strata, indexes, canon })
+    Some(Compiled { preds, facts, rules, restrictions, weaks, goals, strata, indexes, canon })
 }
 
 fn declare(prog: &Program, diags: &mut Vec<Diagnostic>) -> (Vec<PredInfo>, HashMap<String, usize>) {
@@ -920,6 +946,32 @@ impl<'a, 'n> RuleCompiler<'a, 'n> {
             }
         };
         Some(CRestriction { message, nslots: self.slots.len(), plan, span: r.span })
+    }
+
+    fn weak(&mut self, w: &Weak, diags: &mut Vec<Diagnostic>) -> Option<CWeak> {
+        let mut scope = top_vars(&w.body);
+        let mut vars = Vec::new();
+        w.weight.vars(&mut vars);
+        if let Some(l) = &w.level {
+            l.vars(&mut vars);
+        }
+        scope.extend(vars.iter().cloned());
+        let mut bound = HashSet::new();
+        let plan = self.body(&w.body, &scope, &mut bound, None, true, diags)?;
+        if let Some(v) = vars.iter().find(|v| !bound.contains(*v)) {
+            let msg = format!("variable {} in the penalty is not bound by a positive atom of the body", var_display(v));
+            diags.push(Diagnostic::error(w.span, msg));
+            return None;
+        }
+        let weight = self.expr(&w.weight, diags)?;
+        let level = match &w.level {
+            Some(l) => Some(self.expr(l, diags)?),
+            None => None,
+        };
+        let mut named: Vec<String> = top_vars(&w.body).into_iter().filter(|v| !v.starts_with("_#") && bound.contains(v)).collect();
+        named.sort();
+        let keys = named.iter().map(|v| self.slot(v)).collect();
+        Some(CWeak { weight, level, keys, nslots: self.slots.len(), plan, span: w.span })
     }
 
     fn goal(&mut self, g: &Atom, diags: &mut Vec<Diagnostic>) -> Option<CGoal> {

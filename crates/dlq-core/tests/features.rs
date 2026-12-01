@@ -404,7 +404,7 @@ fn search_trace_tells_the_choices_and_how_each_order_ends() {
                 path.truncate(depth - 1);
                 path.push(row.clone());
             }
-            TraceEvent::Model { depth, index, new } => {
+            TraceEvent::Model { depth, index, new, .. } => {
                 assert_eq!(*depth, path.len());
                 if *new {
                     assert_eq!(*index, models, "new models come in order");
@@ -426,4 +426,61 @@ fn search_trace_tells_the_choices_and_how_each_order_ends() {
     assert_eq!((models, dead), (o.models.len(), st.rejected_by_restrictions));
     assert_eq!(models, 6);
     assert!(with(src, Options { mode: RunMode::Search, ..Options::default() }).trace.is_none(), "only when asked");
+}
+
+#[test]
+fn weak_constraints_keep_the_cheapest_models() {
+    // The DLV manual's examples 2-16 and 2-15: the best splits cost 0 at
+    // level 2 and 6 at level 1; the minimum spanning tree costs 12.
+    let search = Options { mode: RunMode::Search, ..Options::default() };
+    let teams = with(include_str!("../../../examples/19-dlv-weak-team-building.dlq"), search.clone());
+    assert_eq!(teams.models.len(), 2);
+    assert!(teams.models.iter().all(|m| m.cost == vec![(2, 0), (1, 6)]));
+    assert_eq!(teams.cost, vec![(2, 0), (1, 6)]);
+    assert_eq!(teams.search.as_ref().unwrap().costlier, 30, "32 splits, 2 of them the cheapest");
+
+    let tree = with(include_str!("../../../examples/20-dlv-weak-spanning-tree.dlq"), search.clone());
+    assert_eq!(tree.models.len(), 1);
+    assert_eq!(tree.cost, vec![(1, 12)]);
+    let arcs = &tree.models[0].relations.iter().find(|r| r.name == "in_tree").unwrap().rows;
+    let mut got: Vec<String> = arcs.iter().map(|r| format!("{}{}", r[0], r[1])).collect();
+    got.sort();
+    assert_eq!(got, ["ac", "be", "cb", "cd"]);
+
+    let net = with(include_str!("../../../examples/21-cheapest-network.dlq"), search);
+    assert_eq!(net.cost, vec![(1, 5)]);
+}
+
+#[test]
+fn weak_constraints_count_each_way_the_body_holds_once() {
+    // Distinct bindings of the body's named variables count; `_` does not
+    // multiply them. A level that does not depend on the body shows at 0.
+    let src = "declare p(x int) ext; q(x int) ext;
+facts p(1); p(2); p(3); q(7); q(8);
+weak
+    penalty(X) :- p(X), q(_);
+    penalty(1, 2) :- p(X), gt(X, 1);
+    penalty(5, 3) :- p(X), gt(X, 9);";
+    let o = exec(src);
+    assert!(!o.has_errors(), "{:?}", o.diagnostics);
+    assert_eq!(o.cost, vec![(3, 0), (2, 2), (1, 6)]);
+    assert!(exec("declare p(x int) ext; facts p(1);").cost.is_empty(), "no weak constraints, no cost");
+}
+
+#[test]
+fn weak_constraints_report_their_mistakes() {
+    let errs = |src: &str| exec(src).diagnostics.iter().filter(|d| d.severity == Severity::Error).map(|d| d.message.clone()).collect::<Vec<_>>();
+    assert!(errs("declare p(x int) ext; weak penalty(1, 2, 3) :- p(_);")[0].contains("a weak constraint is"));
+    assert!(errs("declare p(x int) ext; weak penalty(Y) :- p(X);")[0].contains("variable Y in the penalty"));
+    let o = exec("declare p(x string) ext; facts p('a'); weak penalty(X) :- p(X);");
+    assert!(o.stopped.as_deref().is_some_and(|m| m.contains("must be an integer")), "{:?}", o.stopped);
+}
+
+#[test]
+fn costs_compare_the_highest_level_first() {
+    use std::cmp::Ordering::*;
+    use dlq_core::compare_cost;
+    assert_eq!(compare_cost(&[(2, 0), (1, 9)], &[(2, 1), (1, 0)]), Less);
+    assert_eq!(compare_cost(&[(1, 3)], &[(2, 0), (1, 3)]), Equal, "a missing level weighs 0");
+    assert_eq!(compare_cost(&[(1, 4)], &[(1, 3)]), Greater);
 }

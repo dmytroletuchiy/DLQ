@@ -1,0 +1,35 @@
+// mode: search
+// picture: seating member know married
+// From the DLV User Manual, Example 2-16, with weak constraints: split five
+// employees into two projects. Married people and people of the same skill
+// should not share a project (level 2, the more important); members of a
+// project should already know each other (level 1). Each employee takes a
+// project while they have no other, so model search tries every split, and
+// the weak section gives each split its cost: a penalty for each pair that
+// breaks a wish. The search keeps the cheapest splits - two, mirror images
+// of each other, with cost 0 at level 2 and 6 at level 1, as in the manual.
+// Example 17 finds the same two splits without weak constraints, the way
+// the dissertation compares alternatives: inside one model, by aggregates.
+
+declare
+    employee(name string) ext;
+    project(name string) ext;
+    know(a string, b string) ext;
+    same_skill(a string, b string) ext;
+    married(a string, b string) ext;
+    member(employee string, project string);
+
+facts
+    employee('a'); employee('b'); employee('c'); employee('d'); employee('e');
+    project('p1'); project('p2');
+    know('a', 'b'); know('b', 'c'); know('c', 'd'); know('d', 'e');
+    same_skill('a', 'b');
+    married('c', 'd');
+
+rules
+    member(X, P) :- employee(X), project(P), ~[ member(X, P2), ne(P2, P) ];
+
+weak
+    penalty(1, 1) :- member(X, P), member(Y, P), ne(X, Y), ~know(X, Y);
+    penalty(1, 2) :- member(X, P), member(Y, P), ne(X, Y), married(X, Y);
+    penalty(1, 2) :- member(X, P), member(Y, P), ne(X, Y), same_skill(X, Y);
