@@ -26,24 +26,35 @@ facts
     finish('b', 'c', 'table');         // a on b, b on c, c on the table
 
 rules
-    // place P has room when the other two blocks stand on X and Y:
-    // the table always, a block when neither of them is on it
+    // room(P, X, Y): nothing stands on place P while the other two blocks stand on X and Y
+    // the table is free whatever places X and Y the other two blocks stand on
     room('table', X, Y) :- place(X), place(Y);
+    // block P is free if X and Y, where the other two blocks stand, are both not P
     room(P, X, Y) :- block(P), place(X), place(Y), ne(P, X), ne(P, Y);
 
+    // the start state: blocks a, b, c on A, B, C as in start, after 0 moves
     state(CNT, 0, 0, A, B, C, '', '') :- start(A, B, C);
+    // a new state, one move after state N: a moves from A onto P if a is free, P is free,
+    // P is neither a nor A, and no such state exists yet
     state(CNT, N, M + 1, P, B, C, 'a', P) :- state(N, _, M, A, B, C, _, _),
         room('a', B, C), room(P, B, C), ne(P, 'a'), ne(P, A),
         ~{ state(_, _, _, P, B, C, _, _) };
+    // b moves from B onto P if b is free, P is free, P is neither b nor B,
+    // and no such state exists yet
     state(CNT, N, M + 1, A, P, C, 'b', P) :- state(N, _, M, A, B, C, _, _),
         room('b', A, C), room(P, A, C), ne(P, 'b'), ne(P, B),
         ~{ state(_, _, _, A, P, C, _, _) };
+    // c moves from C onto P if c is free, P is free, P is neither c nor C,
+    // and no such state exists yet
     state(CNT, N, M + 1, A, B, P, 'c', P) :- state(N, _, M, A, B, C, _, _),
         room('c', A, B), room(P, A, B), ne(P, 'c'), ne(P, C),
         ~{ state(_, _, _, A, B, P, _, _) };
 
+    // state N is on the plan if its blocks stand as in finish
     on_plan(N) :- finish(A, B, C), state(N, _, _, A, B, C, _, _);
+    // state OLD is on the plan if state N on the plan came from OLD, back to the start (OLD 0)
     on_plan(OLD) :- on_plan(N), state(N, OLD, _, _, _, _, _, _), ne(OLD, 0);
+    // move M takes block X onto P if state N on the plan was reached by it, after M > 0 moves
     plan(M, X, P) :- on_plan(N), state(N, _, M, _, _, _, X, P), gt(M, 0);
 
 goal

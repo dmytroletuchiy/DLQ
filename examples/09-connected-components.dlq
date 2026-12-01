@@ -19,15 +19,25 @@ facts
     road('fern', 'dune');   road('fern', 'glen');  road('hale', 'glen');
 
 rules
+    // X is a town if a road goes from X
     town(X) :- road(X, _);
+    // X is a town if a road goes to X
     town(X) :- road(_, X);
 
+    // X reaches Y if a road goes from X to Y
     reach(X, Y) :- road(X, Y);
+    // X reaches Z if X reaches Y and a road goes from Y to Z
     reach(X, Z) :- reach(X, Y), road(Y, Z);
 
+    // X is together with X if X is a town
     together(X, X) :- town(X);
+    // X is together with Y if X reaches Y and Y reaches X
     together(X, Y) :- reach(X, Y), reach(Y, X);
 
+    // X is in the component led by L if X is together with L
+    // and no Y together with X before L exists
     component(X, L) :- together(X, L), ~[ together(X, Y), lt(Y, L) ];
+    // the size of the component led by L counts its towns
     size(L, count()) :- component(_, L);
+    // X is a dead end if X is a town and no road from X exists
     dead_end(X) :- town(X), ~[ road(X, _) ];

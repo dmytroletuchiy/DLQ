@@ -22,5 +22,7 @@ facts
     cover('p4', 'p5'); cover('p5', 'p4');
 
 rules
+    // X is in the set if X is a point and no point Y in the set exists that X covers
     ground(X) :- point(X, _), ~[ ground(Y), cover(X, Y) ];
+    // the cost of the set is the sum of C over its points X, where X costs C
     cost(sum(C)) :- ground(X), point(X, C);

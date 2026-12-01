@@ -23,11 +23,17 @@ facts
     coauthor('hopper', 'aiken');
 
 rules
+    // X knows Y if X and Y are coauthors
     knows(X, Y) :- coauthor(X, Y);
+    // X knows Y if Y and X are coauthors: knowing goes both ways
     knows(X, Y) :- coauthor(Y, X);
 
+    // X is at distance 0 if X is the start author
     dist(X, 0) :- start(X);
+    // Y is at distance D + 1 if X is at distance D, X knows Y and no distance of Y exists yet
     dist(Y, D + 1) :- dist(X, D), knows(X, Y), ~{ dist(Y, _) };
 
+    // ring D counts the authors at distance D
     ring(D, count()) :- dist(_, D);
+    // X is unreachable if X knows someone and no distance of X exists
     unreachable(X) :- knows(X, _), ~[ dist(X, _) ];

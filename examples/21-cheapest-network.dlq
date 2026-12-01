@@ -20,7 +20,9 @@ facts
     cover('p4', 'p5'); cover('p5', 'p4');
 
 rules
+    // X is in the set if X is a point and no point Y in the set exists that X covers
     ground(X) :- point(X, _), ~[ ground(Y), cover(X, Y) ];
 
 weak
+    // a penalty of C for each point X in the set, where X costs C
     penalty(C) :- ground(X), point(X, C);

@@ -33,20 +33,31 @@ facts
 
 rules
     // candidate trees: an incoming arc for each node in turn
+    // a new candidate picks the edge X to Y of cost C if Y is the first node in order
     pick(CNT, 0, Y, X, C) :- order(Y, 1), edge(X, Y, C);
+    // a new candidate extends candidate N, whose last node Y0 is K-th,
+    // by an edge X to the (K + 1)-th node Y
     pick(CNT, N, Y, X, C) :- pick(N, _, Y0, _, _), order(Y0, K), order(Y, K + 1), edge(X, Y, C);
 
-    // the arcs of candidate N: its own pick and those of the candidates before it
+    // candidate N has the arc X to Y it picked
     arc(N, X, Y, C) :- pick(N, _, Y, X, C);
+    // candidate N has every arc of the candidate OLD it extends
     arc(N, X, Y, C) :- pick(N, OLD, _, _, _), arc(OLD, X, Y, C);
+    // N is complete if its last node Y is K-th and no node after K in order exists
     complete(N) :- pick(N, _, Y, _, _), order(Y, K), ~[ order(_, K2), gt(K2, K) ];
 
     // a complete candidate is a spanning tree when the root reaches every node
+    // the root R is reached in N if N is complete
     reached(N, R) :- complete(N), root(R);
+    // Y is reached in N if X is reached in N and N has an arc from X to Y
     reached(N, Y) :- reached(N, X), arc(N, X, Y, _);
+    // N is a spanning tree if N is complete and no node Y exists that is not reached in N
     spanning(N) :- complete(N), ~[ node(Y), ~[ reached(N, Y) ] ];
 
     // the weak constraint: the cheapest spanning trees
+    // the cost of tree N is the sum of the costs C of its arcs
     tree_cost(N, sum(C)) :- spanning(N), arc(N, _, _, C);
+    // the best cost is the least cost of a tree
     best_cost(min(C)) :- tree_cost(_, C);
+    // the arc X to Y of tree N is in a best tree if N costs the best cost
     best_tree(N, X, Y, C) :- tree_cost(N, B), best_cost(B), arc(N, X, Y, C);

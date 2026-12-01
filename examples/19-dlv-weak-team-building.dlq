@@ -27,9 +27,16 @@ facts
     married('c', 'd');
 
 rules
+    // X is a member of project P if no project P2 other than P exists that X is a member of
     member(X, P) :- employee(X), project(P), ~[ member(X, P2), ne(P2, P) ];
 
 weak
+    // a penalty of 1 at level 1 if X and Y are members of the same P, X is not Y
+    // and X does not know Y
     penalty(1, 1) :- member(X, P), member(Y, P), ne(X, Y), ~know(X, Y);
+    // a penalty of 1 at level 2 if X and Y are members of the same P, X is not Y
+    // and X is married to Y
     penalty(1, 2) :- member(X, P), member(Y, P), ne(X, Y), married(X, Y);
+    // a penalty of 1 at level 2 if X and Y are members of the same P, X is not Y
+    // and they have the same skill
     penalty(1, 2) :- member(X, P), member(Y, P), ne(X, Y), same_skill(X, Y);

@@ -16,13 +16,17 @@ facts
     arc('b', 'd', 2);  arc('c', 'd', 9); arc('d', 'e', 3);
 
 rules
+    // there is a path from POINT to POINT of length 0 if POINT is a node
     path(CNT, 0, POINT, POINT, 0) :- node(POINT);
+    // path OLD from A to X of length LAX and an arc from X to B of length LXB
+    // make a new path from A to B of length LAX + LXB, if:
     path(CNT, OLD, A, B, LAX + LXB) :- path(OLD, _, A, X, LAX), arc(X, B, LXB),
-        ~{ path(_, _, A, X, L1AX), lt(L1AX, LAX) },       // the path to X is still optimal
-        ~{ path(_, _, A, B, LAB), lt(LAB, LAX + LXB) };   // no shorter path to B yet
+        ~{ path(_, _, A, X, L1AX), lt(L1AX, LAX) },       // and no shorter path from A to X exists yet
+        ~{ path(_, _, A, B, LAB), lt(LAB, LAX + LXB) };   // and no shorter path from A to B exists yet
+    // path N from A to B is minimal if no path from A to B of a length L1 less than LEN exists
     minpath(N, OLD, A, B, LEN) :- path(N, OLD, A, B, LEN),
         ~[ path(_, _, A, B, L1), lt(L1, LEN) ];
 
 restrictions
-    // stop if a cycle was derived
+    // error if a path goes from X back to X and its length LEN is not 0
     incorr_db('cycle was occured') :- path(_, _, X, X, LEN), ne(LEN, 0);

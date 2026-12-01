@@ -20,9 +20,13 @@ facts
     can_do('cid', 'plumb', 50); can_do('cid', 'wire', 55);
 
 rules
+    // W gets task T if W can do T, no task T2 other than T exists that W gets,
+    // and no worker W2 other than W exists that gets T
     assign(W, T) :- can_do(W, T, _),
         ~[ assign(W, T2), ne(T2, T) ],
         ~[ assign(W2, T), ne(W2, W) ];
 
+    // the total is the sum of the costs C of the tasks T the workers W get, and their number
     total(sum(C), count()) :- assign(W, T), can_do(W, T, C);
+    // T is undone if T is a task and no worker exists that gets T
     undone(T) :- task(T), ~[ assign(_, T) ];

@@ -29,10 +29,16 @@ facts
     dislike('ann', 'cid'); dislike('bob', 'eve'); dislike('dan', 'gus');
 
 rules
+    // P sits at table T if P is a person, T is a table
+    // and no table T2 other than T exists that P sits at
     at(P, T) :- person(P), table_(T), ~[ at(P, T2), ne(T2, T) ];
+    // the number of people who sit at table T
     seated(T, count()) :- at(_, T);
 
 restrictions
+    // error if N people sit at table T, a table has C chairs and N is greater than C
     incorr_db(concat('table ', str(T), ' has too few chairs')) :- seated(T, N), chairs(C), gt(N, C);
+    // error if A likes B, A sits at T and B does not sit at T
     incorr_db(concat(A, ' and ', B, ' should sit together')) :- like(A, B), at(A, T), ~at(B, T);
+    // error if A dislikes B, A sits at T and B sits at T
     incorr_db(concat(A, ' and ', B, ' should sit apart')) :- dislike(A, B), at(A, T), at(B, T);

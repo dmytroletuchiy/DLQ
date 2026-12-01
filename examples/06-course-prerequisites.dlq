@@ -29,17 +29,25 @@ facts
     passed('bob', 'm1'); passed('bob', 'lg'); passed('bob', 'db');
 
 rules
+    // course C is open to student S if S has not passed C and no prerequisite P of C
+    // exists that S has not passed (S has passed every prerequisite of C)
     open(S, C) :- student(S), course(C, _), ~passed(S, C),
         ~[ requires(C, P), ~[ passed(S, P) ] ];
+    // P blocks course C for student S if C requires P, S has not passed C and S has not passed P
     blocked(S, C, P) :- student(S), requires(C, P), ~passed(S, C), ~passed(S, P);
 
+    // C depends on P if C requires P
     depends(C, P) :- requires(C, P);
+    // C depends on Q if C depends on P and P requires Q
     depends(C, Q) :- depends(C, P), requires(P, Q);
 
-    // the longest chain of prerequisites under each course
+    // C has a chain of prerequisites of length 0 if C is a course and no prerequisite of C exists
     chain(C, 0) :- course(C, _), ~[ requires(C, _) ];
+    // C has a chain of length D + 1 if C requires P and P has a chain of length D
     chain(C, D + 1) :- requires(C, P), chain(P, D);
+    // the depth of C is the greatest D such that C has a chain of length D
     depth(C, max(D)) :- chain(C, D);
 
 restrictions
+    // error if C depends on C
     incorr_db(concat(C, ' depends on itself')) :- depends(C, C);

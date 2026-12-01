@@ -23,13 +23,19 @@ facts
     edge('b', 'e', 4); edge('d', 'e', 5);
 
 rules
+    // X is reached if X is the root
     reached(X) :- root(X);
+    // Y is reached if X is reached and the arc X to Y is in the tree
     reached(Y) :- reached(X), in_tree(X, Y, _);
+    // the edge X to Y of cost C is in the tree if X is reached, Y is not the root,
+    // and no arc Z to Y in the tree exists with Z other than X
     in_tree(X, Y, C) :- edge(X, Y, C), reached(X), ~root(Y),
         ~[ in_tree(Z, Y, _), ne(Z, X) ];
 
 restrictions
+    // error if X is a node and X is not reached
     incorr_db(concat(X, ' is not reached')) :- node(X), ~[ reached(X) ];
 
 weak
+    // a penalty of C for each arc X to Y of cost C in the tree
     penalty(C) :- in_tree(X, Y, C);

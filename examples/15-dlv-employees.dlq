@@ -25,19 +25,29 @@ facts
 
 rules
     // 2-28 #count: how many earn more than 1000, and whether anyone earns over 1200
+    // employee I earns S over 1000 if I earns S and S is greater than 1000
     over1000(I, S) :- emp(I, _, S), gt(S, 1000);
+    // the number of employees who earn over 1000
     over1000nr(count()) :- over1000(_, _);
+    // the number of salaries S greater than 1200
     over1200nr(count()) :- emp(_, _, S), gt(S, 1200);
+    // a warning if the number N of salaries over 1200 is greater than 0
     warning('someone earns more than 1200') :- over1200nr(N), gt(N, 0);
 
     // 2-29 #sum: the salaries in total, and a warning above 4500
+    // the total is the sum of the salaries S
     salary_total(sum(S)) :- emp(_, _, S);
+    // a warning if the total T is greater than 4500
     warning('salaries exceed 4500') :- salary_total(T), gt(T, 4500);
 
     // 2-31 and 2-32 #min, #max
+    // the lowest salary is the least S
     lowest(min(S)) :- emp(_, _, S);
+    // the highest salary is the greatest S
     highest(max(S)) :- emp(_, _, S);
 
     // 2-31 again, without aggregates: a salary no other salary is below
+    // a salary lower than W exists if W and W1 are salaries and W1 is less than W
     exists_lower_than(W) :- emp(_, _, W), emp(_, _, W1), lt(W1, W);
+    // X is the lowest salary if X is a salary and no salary lower than X exists
     lowest_plain(X) :- emp(_, _, X), ~exists_lower_than(X);

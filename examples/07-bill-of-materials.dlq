@@ -31,13 +31,20 @@ facts
     price('grip', 4.5);
 
 rules
+    // A uses Q of part P if A is made of Q of P
     uses(CNT, A, P, Q) :- component(A, P, Q);
+    // A uses Q * Q2 of P if A uses Q of B and B is made of Q2 of P
     uses(CNT, A, P, Q * Q2) :- uses(_, A, B, Q), component(B, P, Q2);
 
+    // P is a basic part if P has a price
     basic(P) :- price(P, _);
+    // A needs in all the sum of Q over every way A uses Q of P, if P is basic
     total(A, P, sum(Q)) :- uses(_, A, P, Q), basic(P);
+    // the line of P in A costs Q * C if A needs Q of P in all and P costs C
     line(A, P, Q * C) :- total(A, P, Q), price(P, C);
+    // assembly A costs the sum of M over its lines, each costing M, and has that many lines
     assembly_cost(A, sum(M), count()) :- line(A, _, M);
 
 restrictions
+    // error if P is a part of something, P is not made of parts and P has no price
     incorr_db(concat(P, ' has no price')) :- component(_, P, _), ~component(P, _, _), ~price(P, _);

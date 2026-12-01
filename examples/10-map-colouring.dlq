@@ -24,14 +24,20 @@ facts
     border('west', 'south'); border('centre', 'south'); border('east', 'south');
 
 rules
+    // A is next to B if A borders B
     next_to(A, B) :- border(A, B);
+    // A is next to B if B borders A
     next_to(A, B) :- border(B, A);
 
+    // R has colour C if R is a region, C is in the palette, no colour C2 other than C
+    // exists that R has, and no neighbour N of R exists that has C
     colour(R, C) :- region(R), palette(C),
         ~[ colour(R, C2), ne(C2, C) ],
         ~[ next_to(R, N), colour(N, C) ];
 
+    // R is uncoloured if R is a region and no colour of R exists
     uncoloured(R) :- region(R), ~[ colour(R, _) ];
 
 restrictions
+    // error if R is uncoloured
     incorr_db(concat(R, ' is left without a colour')) :- uncoloured(R);

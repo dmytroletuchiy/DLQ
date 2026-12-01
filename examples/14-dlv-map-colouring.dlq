@@ -27,12 +27,18 @@ facts
     precoloured('shangri_la', 'blue');
 
 rules
+    // C is a country if C borders some country
     country(C) :- borders(C, _);
+    // C is a country if some country borders C
     country(C) :- borders(_, C);
 
+    // C has colour X if C is precoloured X
     coloured(C, X) :- precoloured(C, X);
+    // C has colour X if C is a country, X is in the palette
+    // and no colour Y other than X exists that C has
     coloured(C, X) :- country(C), palette(X), ~[ coloured(C, Y), ne(Y, X) ];
 
 restrictions
+    // error if A borders B, A has colour X and B has colour X
     incorr_db(concat(A, ' and ', B, ' share a colour')) :-
         borders(A, B), coloured(A, X), coloured(B, X);

@@ -38,23 +38,40 @@ facts
 
 rules
     // every split: a project for each employee in turn
+    // a new split puts the first employee X in project P
     pick(CNT, 0, X, P) :- order(X, 1), project(P);
+    // a new split extends split N, whose last employee Y is K-th, by putting the (K + 1)-th X in P
     pick(CNT, N, X, P) :- pick(N, _, Y, _), order(Y, K), order(X, K + 1), project(P);
+    // X is a member of P in split N if N put X in P
     member(N, X, P) :- pick(N, _, X, P);
+    // X is a member of P in split N if N extends split OLD and X is a member of P in OLD
     member(N, X, P) :- pick(N, OLD, _, _), member(OLD, X, P);
+    // split N is complete if its last employee X is K-th and no employee after K exists
     complete(N) :- pick(N, _, X, _), order(X, K), ~[ order(_, K2), gt(K2, K) ];
 
-    // the weak constraints, one penalty per violation; a zero-weight row
-    // gives every split a cost at both levels
+    // split N has a penalty of 0 at level L, 1 and 2, if N is complete:
+    // so every split has a cost at both levels
     penalty(N, L, '', '', 0) :- complete(N), order(_, L), le(L, 2);
+    // a penalty of 1 at level 1 if X and Y are members of the same P, X is not Y
+    // and X does not know Y
     penalty(N, 1, X, Y, 1) :- complete(N), member(N, X, P), member(N, Y, P), ne(X, Y), ~know(X, Y);
+    // a penalty of 1 at level 2 if X and Y are members of the same P, X is not Y
+    // and X is married to Y
     penalty(N, 2, X, Y, 1) :- complete(N), member(N, X, P), member(N, Y, P), ne(X, Y), married(X, Y);
+    // a penalty of 1 at level 2 if X and Y are members of the same P, X is not Y
+    // and they have the same skill
     penalty(N, 2, X, Y, 1) :- complete(N), member(N, X, P), member(N, Y, P), ne(X, Y), same_skill(X, Y);
+    // the cost of split N at level L is the sum of its penalties W at L
     cost(N, L, sum(W)) :- penalty(N, L, _, _, W);
 
     // the best models: least priority-2 cost, then least priority-1 cost
+    // the least level 2 cost of a split
     least2(min(C)) :- cost(_, 2, C);
+    // N is a top split if its level 2 cost is the least
     top2(N) :- cost(N, 2, C), least2(C);
+    // the least level 1 cost of a top split
     least1(min(C)) :- top2(N), cost(N, 1, C);
+    // N is a best split if N is a top split and its level 1 cost is the least of them
     best(N) :- top2(N), cost(N, 1, C), least1(C);
+    // X is a member of P in best split N
     best_split(N, X, P) :- best(N), member(N, X, P);
