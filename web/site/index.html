@@ -207,11 +207,17 @@
         <tr><td>§2.2</td><td>A negation is decided once: the strata below a rule settle it for good</td>
           <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Stratified.lean#L156"><code>Program.negation_settled</code></a><span class="tag proved">proved</span></td></tr>
         <tr><td>§2.2</td><td>M¬(S) = M<sub>n</sub>; a program without negation is one stratum, and M¬(S) = M(S)</td>
-          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Stratified.lean#L181"><code>Program.Mneg_eq_Mstrat</code></a><span class="tag proved">proved</span></td></tr>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Stratified.lean#L221"><code>Program.Mneg_eq_Mstrat</code></a><span class="tag proved">proved</span></td></tr>
         <tr><td>§2.2</td><td>Strata also need the positive condition the dissertation takes from [16]: without it, no model</td>
-          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Stratified.lean#L287"><code>rqp_not_model</code></a><span class="tag proved">proved</span></td></tr>
-        <tr><td>§2.3.1</td><td>Proposition 2.1, Corollary 2.1: full attributives reduce to stratified Datalog¬</td>
-          <td><span class="tag planned">planned</span></td></tr>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Stratified.lean#L327"><code>rqp_not_model</code></a><span class="tag proved">proved</span></td></tr>
+        <tr><td>§2.3.1</td><td>Attributives <code>[..]</code>, <code>~[..]</code>, nested; the truth of a rule with attributives</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/FullAttributives.lean#L94"><code>Item.sat</code></a><span class="tag">defined</span></td></tr>
+        <tr><td>§2.3.1</td><td>The reduction T-α of the example <code>output(N, X)</code> is exactly the four rules of the dissertation</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/FullAttributives.lean#L246"><code>output_reduce</code></a><span class="tag proved">proved</span></td></tr>
+        <tr><td>§2.3.1</td><td>Proposition 2.1: a rule with attributives is true iff the rules T-α makes of it are true</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/FullAttributives.lean#L400"><code>ProgramA.isModel_iff_reduce</code></a><span class="tag proved">proved</span></td></tr>
+        <tr><td>§2.3.1</td><td>Corollary 2.1: M<sub>I</sub>(S) = M¬(T-α(S)) is a model of S with its attributives</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/FullAttributives.lean#L508"><code>ProgramA.reduce_Mneg_model</code></a><span class="tag proved">proved</span></td></tr>
         <tr><td>§2.3.2</td><td>Proposition 2.2, Corollary 2.2: with partial attributives the steps converge to the model</td>
           <td><span class="tag planned">planned</span></td></tr>
         <tr><td>§2.4.2</td><td>Theorem 2.1: function terms make a program unsafe only in recursive arguments of a head</td>

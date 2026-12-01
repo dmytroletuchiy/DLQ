@@ -166,6 +166,46 @@ theorem negation_settled
 theorem Stratification.model (σ : Stratification S) : IsModel S (S.Mneg σ.level) :=
   Mneg_model σ.pos_le
 
+/-! ## Every atom of `M¬(S)` is supported
+
+It is a fact, or the head of a rule whose body holds in `M¬(S)`: nothing is in
+the model without a reason, given the negative condition. -/
+
+theorem mem_Mstrat_cases (k : ℕ) {g : GAtom} (h : g ∈ S.Mstrat lv k) :
+    g ∈ S.below lv k ∨ ∃ r ∈ S.rules, lv r.head.pred = k ∧
+      ∃ ν, (∀ L ∈ r.body, Literal.satIn (S.Mstrat lv k) (S.below lv k) ν L) ∧ r.head.ground ν = g := by
+  rw [Mstrat_eq] at h ⊢
+  rw [← OrderHom.map_lfp] at h
+  exact h
+
+theorem Mneg_supported
+    (hneg : ∀ r ∈ S.rules, ∀ a, Literal.neg a ∈ r.body → lv a.pred < lv r.head.pred)
+    {g : GAtom} (hg : g ∈ S.Mneg lv) :
+    g ∈ S.factSet ∨ ∃ r ∈ S.rules, ∃ ν, (∀ L ∈ r.body, L.sat (S.Mneg lv) ν) ∧ r.head.ground ν = g := by
+  obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hg
+  have rule_case : ∀ k, (∃ r ∈ S.rules, lv r.head.pred = k ∧
+      ∃ ν, (∀ L ∈ r.body, Literal.satIn (S.Mstrat lv k) (S.below lv k) ν L) ∧ r.head.ground ν = g) →
+      ∃ r ∈ S.rules, ∃ ν, (∀ L ∈ r.body, L.sat (S.Mneg lv) ν) ∧ r.head.ground ν = g := by
+    rintro k ⟨r, hr, hl, ν, hb, rfl⟩
+    refine ⟨r, hr, ν, fun L hL => ?_, rfl⟩
+    have := hb L hL
+    cases L with
+    | pos a => exact Mstrat_sub_Mneg k this
+    | neg a =>
+      intro hm
+      apply this
+      rw [← hl]
+      exact (negation_settled hneg hr hL ν).mpr hm
+  induction j with
+  | zero =>
+    rcases mem_Mstrat_cases 0 hj with h | h
+    · exact Or.inl h
+    · exact Or.inr (rule_case 0 h)
+  | succ i ih =>
+    rcases mem_Mstrat_cases (i + 1) hj with h | h
+    · exact ih h
+    · exact Or.inr (rule_case (i + 1) h)
+
 /-! ## `M¬(S) = Mₙ` (§2.2) -/
 
 /-- Above the top stratum nothing more is built. -/
