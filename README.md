@@ -104,8 +104,9 @@ crates/dlq-cli    `dlq` command-line runner
 crates/dlq-wasm   C-ABI entry points compiled to WebAssembly for the IDE
 web/              the browser IDE (static; opens from disk)
 examples/         sample programs (also loaded into the IDE)
+i18n/             the site and the IDE in other languages (see Languages)
 lean/             the dissertation's semantics in Lean 4, with exercises
-tools/            build-web.mjs, build-site.mjs, wasm-smoke.mjs, difftest.mjs, make-icons.py, make-sqlite-fixture.py
+tools/            build-web.mjs, build-site.mjs, i18n.mjs, guide-shots.mjs, wasm-smoke.mjs, difftest.mjs, make-icons.py, make-sqlite-fixture.py
 .github/          the CI workflows (the engine and the site; the Lean proofs)
 ```
 
@@ -123,13 +124,36 @@ node tools/build-site.mjs       # the website, into target/site
 
 GitHub Actions (`.github/workflows/ci.yml`) runs the tests and the
 WebAssembly smoke test on every push and pull request. Each push to `main`
-then builds the website — `web/site/` as the home page, the IDE under `/ide/` —
+then builds the website — `web/site/` as the home page and the guide, in every
+language, the IDE under `/ide/` —
 and deploys it to GitHub Pages at https://dlq-lang.org.
 
 Needs Rust (stable) with the `wasm32-unknown-unknown` target, and Node for the
 web build. On Windows on ARM without the MSVC build tools, use the `gnullvm`
 toolchain (`rustup override set stable-aarch64-pc-windows-gnullvm`); the
 `.cargo/config.toml` links it with the bundled `rust-lld`.
+
+## Languages
+
+The website, the guide to the IDE and the IDE itself are in twelve languages:
+English, Ukrainian, Chinese, Spanish, Portuguese, French, German, Japanese,
+Korean, Italian, Polish and Turkish. English is the source; each other language
+is `i18n/<lang>.json`, a table from the English texts to their translations.
+The build writes `/uk/`, `/de/` … with a language menu and `hreflang` links,
+and the IDE picks its language from `?lang=`, the reader's choice or the
+browser. The engine's own messages (errors, notes) stay in English.
+
+```
+node tools/i18n.mjs extract          # i18n/source.json: every English text
+node tools/i18n.mjs check --list     # what each language lacks after an English change
+node tools/i18n.mjs merge <lang>     # i18n/<lang>.list.json (translations in source order) into i18n/<lang>.json, checked
+node tools/guide-shots.mjs           # the guide's screenshots, from the IDE in headless Chrome
+```
+
+A text is translated when it is the content of an element marked `data-t` (the
+site's pages, the IDE's page) or the first argument of `t('…')` (`web/ide.js`,
+`web/picture.js`); an English text that changes shows in English until its
+translation is added, and `check` lists it.
 
 ## Evaluation modes
 

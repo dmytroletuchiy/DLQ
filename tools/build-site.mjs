@@ -1,6 +1,9 @@
 // Builds the website into a folder (default target/site):
-//   /      web/site/   the home page
-//   /ide/  web/        the IDE, with the engine built to WebAssembly
+//   /               web/site/         the home page, in English
+//   /guide/         web/site/guide/   the guide to the IDE
+//   /<lang>/, /<lang>/guide/          the same pages in each other language
+//                                     (i18n/<lang>.json; see tools/i18n.mjs)
+//   /ide/           web/              the IDE, with the engine built to WebAssembly
 // GitHub Actions deploys the folder to GitHub Pages (https://dlq-lang.org).
 // usage: node tools/build-site.mjs [output folder]
 import { execFileSync } from 'node:child_process';
@@ -8,18 +11,24 @@ import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { HTML_LANG, LANGS, NAMES, SITE_PAGES, readLang, translatePage, unmark } from './i18n.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = resolve(process.argv[2] || join(root, 'target', 'site'));
+const ORIGIN = 'https://dlq-lang.org';
 
 execFileSync(process.execPath, [join(root, 'tools', 'build-web.mjs')], { stdio: 'inherit' });
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'ide'), { recursive: true });
 cpSync(join(root, 'web', 'site'), out, { recursive: true });
-for (const f of ['index.html', 'ide.css', 'ide.js', 'picture.js', 'dlq-wasm.js', 'examples.js']) {
+for (const f of ['index.html', 'ide.css', 'ide.js', 'picture.js', 'dlq-wasm.js', 'examples.js', 'i18n.js']) {
   cpSync(join(root, 'web', f), join(out, 'ide', f));
 }
+// the languages' tables: for the IDE, and for the pictures of the site's pages
+cpSync(join(root, 'web', 'i18n'), join(out, 'ide', 'i18n'), { recursive: true });
+cpSync(join(root, 'web', 'i18n'), join(out, 'i18n'), { recursive: true });
+cpSync(join(root, 'web', 'i18n.js'), join(out, 'i18n.js'));
 // The icons (tools/make-icons.py) serve both the home page and the IDE.
 for (const f of ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png']) {
   cpSync(join(root, 'web', f), join(out, f));
@@ -44,16 +53,104 @@ for (const f of ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png']) {
   cpSync(join(root, 'web', 'picture.js'), join(out, 'picture.js'));
 }
 
+// ---- the site's pages in every language ----
+
+// a page's address: '/' or '/guide/', and '/uk/' or '/uk/guide/' in another language
+const pathOf = (page) => `/${page.replace(/index\.html$/, '')}`;
+const urlOf = (lang, path) => (lang === 'en' ? path : `/${lang}${path}`);
+
+/** A link of an English page made absolute; in another language, to that language's pages. */
+function relink(html, page, lang) {
+  const here = `${ORIGIN}${pathOf(page)}`;
+  return html.replace(/\s(href|src)="([^"]*)"/g, (all, attr, ref) => {
+    if (/^(?:[a-z]+:|#|\/|data:)/i.test(ref) || ref === '') return all;
+    const u = new URL(ref.replace(/&amp;/g, '&'), here);
+    let path = u.pathname;
+    if (SITE_PAGES.some((pg) => pathOf(pg) === path)) path = urlOf(lang, path);
+    else if (path.startsWith('/ide/')) u.searchParams.set('lang', lang);
+    return ` ${attr}="${path}${u.search.replace(/&/g, '&amp;')}${u.hash}"`;
+  });
+}
+
+/** The head links to the page in every language, the menu of languages, and the hint for a reader of another. */
+function languageParts(page, lang) {
+  const path = pathOf(page);
+  const alternates = LANGS.map((l) => `<link rel="alternate" hreflang="${HTML_LANG[l] ?? l}" href="${ORIGIN}${urlOf(l, path)}">`)
+    .concat(`<link rel="alternate" hreflang="x-default" href="${ORIGIN}${path}">`).join('\n');
+  const items = LANGS.map((l) => `<li><a href="${urlOf(l, path)}" hreflang="${HTML_LANG[l] ?? l}" lang="${HTML_LANG[l] ?? l}" data-l="${l}"${l === lang ? ' aria-current="page"' : ''}>${NAMES[l]}</a></li>`).join('');
+  const menu = `<details class="langs"><summary title="Language">${NAMES[lang]}</summary><ul>${items}</ul></details>`;
+  // the choice is kept, so that the IDE opens in it; an English page offers a
+  // reader whose browser asks for another language that language, once
+  const script = `<script>
+  (function () {
+    var KEY = 'dlq.lang', langs = ${JSON.stringify(LANGS)}, names = ${JSON.stringify(NAMES)}, here = ${JSON.stringify(lang)}, path = ${JSON.stringify(path)};
+    function keep(l) { try { localStorage.setItem(KEY, l); } catch (e) { /* storage unavailable */ } }
+    document.querySelectorAll('.langs a').forEach(function (a) { a.addEventListener('click', function () { keep(a.dataset.l); }); });
+    if (here !== 'en') { keep(here); return; }
+    var kept; try { kept = localStorage.getItem(KEY); } catch (e) { kept = null; }
+    if (kept) return;
+    var want = (navigator.languages || [navigator.language || 'en']).map(function (l) { return String(l).toLowerCase().split('-')[0]; }).find(function (l) { return langs.indexOf(l) > 0; });
+    if (!want) return;
+    var bar = document.createElement('div');
+    bar.className = 'lang-hint';
+    bar.innerHTML = '<a href="/' + want + path + '" lang="' + want + '">' + names[want] + ' &rarr;</a><button type="button" aria-label="Close">&times;</button>';
+    bar.querySelector('a').addEventListener('click', function () { keep(want); });
+    bar.querySelector('button').addEventListener('click', function () { keep('en'); bar.remove(); });
+    document.body.prepend(bar);
+  })();
+</script>`;
+  return { alternates, menu, script };
+}
+
+const pages = [];
+for (const lang of LANGS) {
+  const table = lang === 'en' ? null : readLang(lang).site;
+  for (const page of SITE_PAGES) {
+    let html = readFileSync(join(root, 'web', 'site', page), 'utf8');
+    const path = pathOf(page);
+    if (lang !== 'en') {
+      html = relink(translatePage(html, lang, table), page, lang);
+      html = html.replace(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${ORIGIN}${urlOf(lang, path)}">`)
+        .replace(/<meta property="og:url" content="[^"]*">/, `<meta property="og:url" content="${ORIGIN}${urlOf(lang, path)}">`)
+        // the pictures' captions in this language
+        .replace(/<html lang="([^"]*)">/, `<html lang="$1" data-lang="${lang}">`)
+        .replace('<script src="/picture.js"></script>', '<script src="/i18n.js"></script>\n<script src="/picture.js"></script>');
+    }
+    const { alternates, menu, script } = languageParts(page, lang);
+    html = unmark(html)
+      .replace(/(<link rel="canonical"[^>]*>)/, `$1\n${alternates}`)
+      .replace(/(\s*<a class="button"[^>]*>[^<]*<\/a>\s*<\/header>)/, `\n  ${menu}$1`)
+      .replace('</body>', `${script}\n</body>`);
+    const file = join(out, lang === 'en' ? '' : lang, page);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, html);
+    pages.push(file);
+  }
+}
+
+// The sitemap: every page, with its other languages.
+{
+  const entries = [];
+  for (const page of SITE_PAGES) {
+    const path = pathOf(page);
+    const alts = LANGS.map((l) => `<xhtml:link rel="alternate" hreflang="${HTML_LANG[l] ?? l}" href="${ORIGIN}${urlOf(l, path)}"/>`).join('');
+    for (const l of LANGS) entries.push(`  <url><loc>${ORIGIN}${urlOf(l, path)}</loc>${alts}</url>`);
+  }
+  entries.push(`  <url><loc>${ORIGIN}/ide/</loc></url>`);
+  writeFileSync(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${entries.join('\n')}\n</urlset>\n`);
+}
+
 // GitHub Pages lets browsers keep a file for ten minutes: each script and
 // stylesheet is linked with a fingerprint of its content, so that a page
 // fetches the new version of a changed file at once.
-for (const page of [join(out, 'index.html'), join(out, 'ide', 'index.html'), join(out, 'guide', 'index.html')]) {
+for (const page of [...pages, join(out, 'ide', 'index.html')]) {
   const dir = dirname(page);
-  const html = readFileSync(page, 'utf8').replace(/(src|href)="((?:\.\.\/)?[\w.-]+\.(?:js|css))"/g, (all, attr, file) => {
-    const hash = createHash('sha256').update(readFileSync(join(dir, file))).digest('hex').slice(0, 10);
+  const html = readFileSync(page, 'utf8').replace(/(src|href)="((?:\.\.\/|\/)?[\w.-]+\.(?:js|css))"/g, (all, attr, file) => {
+    const path = file.startsWith('/') ? join(out, file) : join(dir, file);
+    const hash = createHash('sha256').update(readFileSync(path)).digest('hex').slice(0, 10);
     return `${attr}="${file}?v=${hash}"`;
   });
   writeFileSync(page, html);
 }
 writeFileSync(join(out, 'CNAME'), 'dlq-lang.org\n');
-console.log(`site built in ${out}`);
+console.log(`site built in ${out}: ${pages.length} pages in ${LANGS.length} languages`);

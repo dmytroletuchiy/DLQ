@@ -5,6 +5,9 @@
   'use strict';
 
   const $ = (id) => document.getElementById(id);
+  window.DLQi18n?.apply();
+  // a text in the page's language (web/i18n.js); English when there is no table
+  const t = (text, vars) => (window.DLQi18n ? window.DLQi18n.t(text, vars) : text.replace(/\{(\w+)\}/g, (all, k) => (vars && k in vars ? String(vars[k]) : all)));
   const src = $('src');
   const hl = $('hl');
   const gutter = $('gutter');
@@ -280,7 +283,7 @@
       // or a Data-tab edit has its own redraw pending.
       refreshOutline();
       if (leftView === 'data' && !dataRedrawPending && !document.activeElement?.closest?.('#dataView')) renderData();
-    }, (e) => setStatus(`engine error: ${e.message}`, true));
+    }, (e) => setStatus(t('engine error: {message}', { message: e.message }), true));
   }
 
   // ---- results ----
@@ -299,7 +302,7 @@
       // 16: the program graphs; 32: the search's trace, for the picture's film
       r = await safeCall(src.value, modeCode() | 16 | 32);
     } catch (e) {
-      setStatus(`engine error: ${e.message}`, true);
+      setStatus(t('engine error: {message}', { message: e.message }), true);
       return;
     }
     const ms = performance.now() - t0;
@@ -311,7 +314,7 @@
 
   /** The weak constraints' cost: "0 at level 2, 6 at level 1". */
   function costText(cost) {
-    return cost.map((c) => `${c.weight} at level ${c.level}`).join(', ');
+    return cost.map((c) => t('{weight} at level {level}', { weight: c.weight, level: c.level })).join(', ');
   }
 
   function showResult(r, ms) {
@@ -321,7 +324,7 @@
     lastResult = r;
     lastMs = ms;
     if (!r.ran) {
-      summary.innerHTML = `<strong>Not run</strong>: ${errors} error(s) in the program.`;
+      summary.innerHTML = t('<strong>Not run</strong>: {n} error(s) in the program.', { n: errors });
       modelsEl.hidden = true;
       $('violations').hidden = true;
       $('tabs').replaceChildren();
@@ -339,20 +342,23 @@
     if (r.search) {
       const s = r.search;
       if (activeModel >= r.models.length) activeModel = 0;
-      const best = r.models[activeModel]?.cost?.length ? ` · cost ${costText(r.models[activeModel].cost)}` : '';
-      summary.innerHTML = `<strong>${r.models.length}</strong> ${s.costlier ? 'cheapest ' : ''}model(s)${s.complete ? '' : ' (search incomplete)'}${best} · ${s.states} states · ${s.leaves} leaves`
-        + ` · rejected: ${s.rejectedByRestrictions} by restrictions, ${s.rejectedByPersistence} by persistence${s.costlier ? `, ${s.costlier} costlier` : ''} · ${ms.toFixed(1)} ms`
-        + ` · strata: <span class="strata">${esc(strata)}</span>${stopped}`;
+      const best = r.models[activeModel]?.cost?.length ? ` · ${t('cost {cost}', { cost: costText(r.models[activeModel].cost) })}` : '';
+      const n = `<strong>${r.models.length}</strong>`;
+      summary.innerHTML = (s.costlier ? t('{n} cheapest model(s)', { n }) : t('{n} model(s)', { n }))
+        + (s.complete ? '' : ` ${t('(search incomplete)')}`) + best
+        + ` · ${t('{states} states · {leaves} leaves', { states: s.states, leaves: s.leaves })}`
+        + ` · ${t('rejected: {r} by restrictions, {p} by persistence', { r: s.rejectedByRestrictions, p: s.rejectedByPersistence })}${s.costlier ? `, ${t('{n} costlier', { n: s.costlier })}` : ''} · ${ms.toFixed(1)} ms`
+        + ` · ${t('strata:')} <span class="strata">${esc(strata)}</span>${stopped}`;
       modelsEl.replaceChildren();
       if (r.models.length) {
         const label = document.createElement('span');
         label.className = 'label';
-        label.textContent = 'Model';
+        label.textContent = t('Model');
         modelsEl.append(label, ...r.models.map((_, i) => {
           const b = document.createElement('button');
           b.type = 'button';
           b.textContent = String(i + 1);
-          if (r.models[i].cost?.length) b.title = `cost ${costText(r.models[i].cost)}`;
+          if (r.models[i].cost?.length) b.title = t('cost {cost}', { cost: costText(r.models[i].cost) });
           b.className = i === activeModel ? 'active' : '';
           b.addEventListener('click', () => { activeModel = i; showResult(r, ms); });
           return b;
@@ -362,19 +368,20 @@
       const m = r.models[activeModel];
       rels = [...(m ? m.relations : []), ...r.relations];
       answers = m ? m.answers : [];
-      setStatus(r.models.length ? `${r.models.length} model(s)` : 'no models', r.models.length === 0);
+      setStatus(r.models.length ? t('{n} model(s)', { n: r.models.length }) : t('no models'), r.models.length === 0);
     } else {
       modelsEl.hidden = true;
-      summary.innerHTML = `<strong>${r.steps}</strong> steps · <strong>${r.facts}</strong> facts${r.cost?.length ? ` · cost ${costText(r.cost)}` : ''} · ${ms.toFixed(1)} ms`
-        + ` · strata: <span class="strata">${esc(strata)}</span>${stopped}`;
+      summary.innerHTML = t('{steps} steps · {facts} facts', { steps: `<strong>${r.steps}</strong>`, facts: `<strong>${r.facts}</strong>` })
+        + `${r.cost?.length ? ` · ${t('cost {cost}', { cost: costText(r.cost) })}` : ''} · ${ms.toFixed(1)} ms`
+        + ` · ${t('strata:')} <span class="strata">${esc(strata)}</span>${stopped}`;
       rels = [...r.relations.filter((x) => !x.ext), ...r.relations.filter((x) => x.ext)];
       answers = r.answers;
-      setStatus(r.violations.length ? `${r.violations.length} violation(s)` : r.stopped ? 'stopped early' : 'done', r.violations.length > 0);
+      setStatus(r.violations.length ? t('{n} violation(s)', { n: r.violations.length }) : r.stopped ? t('stopped early') : t('done'), r.violations.length > 0);
     }
     const v = $('violations');
     v.replaceChildren(...r.violations.map((msg) => {
       const li = document.createElement('li');
-      li.textContent = `restriction violated: ${msg}`;
+      li.textContent = t('restriction violated: {message}', { message: msg });
       return li;
     }));
     v.hidden = r.violations.length === 0;
@@ -388,13 +395,13 @@
       count: shownRows(rel),
       added: dbg && dbg.r === r ? dbg.added.get(rel.name) ?? 0 : 0,
       cls: `${rel.ext ? 'ext' : ''}${dbg && dbg.r === r && dbg.added.has(rel.name) ? ' fresh' : ''}`,
-      title: rel.ext ? 'input facts (ext)' : 'derived; click a row to see how it was derived',
+      title: rel.ext ? t('input facts (ext)') : t('derived; click a row to see how it was derived'),
       table: rel,
     });
     const groups = [
-      ['Answers', answers.map((a) => ({ key: a.goal, label: a.goal, count: a.rows.length, cls: 'answer', title: 'answers of the goal', table: { name: 'answers', columns: a.columns, rows: a.rows } }))],
-      ['Derived', derived.map(relItem)],
-      ['Input', input.map(relItem)],
+      [t('Answers'), answers.map((a) => ({ key: a.goal, label: a.goal, count: a.rows.length, cls: 'answer', title: t('answers of the goal'), table: { name: 'answers', columns: a.columns, rows: a.rows } }))],
+      [t('Derived'), derived.map(relItem)],
+      [t('Input'), input.map(relItem)],
     ].filter(([, list]) => list.length);
     const items = groups.flatMap(([, list]) => list);
     if (!items.some((x) => x.key === activeTab)) {
@@ -415,7 +422,7 @@
         b.type = 'button';
         b.className = `${it.cls} ${it.key === activeTab ? 'active' : ''}`;
         b.innerHTML = `${esc(it.label)}<span class="count">${it.count}</span>${it.added ? `<span class="added">+${it.added}</span>` : ''}`;
-        b.title = it.added ? `${it.title}; ${it.added} new at this step` : it.title;
+        b.title = it.added ? `${it.title}; ${t('{n} new at this step', { n: it.added })}` : it.title;
         b.addEventListener('click', () => {
           // while stepping, a tab chosen by hand stays: the table stops following the step
           if (dbg && dbg.r === r && dbg.follow && it.key !== activeTab) {
@@ -450,31 +457,31 @@
     return k === null || !t.steps ? t.rows.length : t.steps.filter((s) => s <= k).length;
   }
 
-  function showTable(t) {
+  function showTable(tb) {
     const wrap = $('table');
-    currentTable = t || null;
-    $('tableBar').hidden = !t;
-    if (!t) { wrap.replaceChildren(); return; }
-    const k = t.steps ? stepOf() : null;
-    const total = shownRows(t);
-    $('tableTitle').textContent = `${t.name ?? ''} · ${total} row${total === 1 ? '' : 's'}${k === null ? '' : ` after step ${k}`}`;
+    currentTable = tb || null;
+    $('tableBar').hidden = !tb;
+    if (!tb) { wrap.replaceChildren(); return; }
+    const k = tb.steps ? stepOf() : null;
+    const total = shownRows(tb);
+    $('tableTitle').textContent = `${tb.name ?? ''} · ${k === null ? t('{n} row(s)', { n: total }) : t('{n} row(s) after step {k}', { n: total, k })}`;
     if (total === 0) {
-      wrap.innerHTML = `<div class="note">${k === null ? 'No facts.' : `No facts yet after step ${k}.`}</div>`;
+      wrap.innerHTML = `<div class="note">${k === null ? t('No facts.') : t('No facts yet after step {k}.', { k })}</div>`;
       return;
     }
-    const steps = t.steps;
+    const steps = tb.steps;
     let html = '<table><thead><tr>';
-    if (steps) html += '<th class="step" title="the step that derived the fact">step</th>';
-    html += t.columns.map((c, j) => `<th${typeof t.rows[0][j] === 'number' ? ' class="num"' : ''}>${esc(c)}</th>`).join('') + '</tr></thead><tbody>';
+    if (steps) html += `<th class="step" title="${esc(t('the step that derived the fact'))}">${t('step')}</th>`;
+    html += tb.columns.map((c, j) => `<th${typeof tb.rows[0][j] === 'number' ? ' class="num"' : ''}>${esc(c)}</th>`).join('') + '</tr></thead><tbody>';
     let n = 0;
-    for (let i = 0; i < t.rows.length && n < MAX_ROWS; i++) {
+    for (let i = 0; i < tb.rows.length && n < MAX_ROWS; i++) {
       if (k !== null && steps[i] > k) continue;
       n++;
-      const why = t.from && t.from[i];
+      const why = tb.from && tb.from[i];
       const cls = [why && 'why', k !== null && steps[i] === k && k > 0 && 'new'].filter(Boolean).join(' ');
-      html += `<tr${cls ? ` class="${cls}"` : ''}${why ? ` data-row="${i}" title="Why? Show how this fact was derived"` : ''}>`;
+      html += `<tr${cls ? ` class="${cls}"` : ''}${why ? ` data-row="${i}" title="${esc(t('Why? Show how this fact was derived'))}"` : ''}>`;
       if (steps) html += `<td class="step">${steps[i]}</td>`;
-      for (const v of t.rows[i]) {
+      for (const v of tb.rows[i]) {
         html += typeof v === 'number' ? `<td class="num">${v}</td>` : v === null ? '<td>NaN</td>' : `<td>${esc(v)}</td>`;
       }
       html += '</tr>';
@@ -482,8 +489,8 @@
     html += '</tbody></table>';
     if (total > n) html += `<div class="note">Showing ${n} of ${total} rows.</div>`;
     wrap.innerHTML = html;
-    if (t.from) {
-      wrap.querySelectorAll('tr.why').forEach((tr) => tr.addEventListener('click', () => explain(t.name, Number(tr.dataset.row))));
+    if (tb.from) {
+      wrap.querySelectorAll('tr.why').forEach((tr) => tr.addEventListener('click', () => explain(tb.name, Number(tr.dataset.row))));
     }
   }
 
@@ -499,9 +506,9 @@
   function graphTitle(g) {
     if (g.kind.startsWith('vars:')) {
       const rule = lastResult?.rules.find((x) => x.label === g.kind.slice(5));
-      return `Variables of ${g.kind.slice(5)}${rule ? `: ${rule.text.slice(0, 40)}${rule.text.length > 40 ? '…' : ''}` : ''}`;
+      return `${t('Variables of {rule}', { rule: g.kind.slice(5) })}${rule ? `: ${rule.text.slice(0, 40)}${rule.text.length > 40 ? '…' : ''}` : ''}`;
     }
-    return g.title;
+    return g.kind === 'derivation' ? g.title : t(g.title);
   }
 
   function graphList() {
@@ -576,7 +583,7 @@
       // program can be computed; a program only model search runs cannot.
       const check = await safeCall(src.value, 8).catch(() => null);
       if (!check || check.diagnostics.some((d) => d.severity === 'error')) {
-        setStatus('Debug replays Compute, and this program runs only in Search: the Picture tab plays the search as a film', true);
+        setStatus(t('Debug replays Compute, and this program runs only in Search: the Picture tab plays the search as a film'), true);
         return;
       }
       modeSel.value = '0';
@@ -595,7 +602,7 @@
     showStep(0);
     const ff = factsLines(src.value);
     if (ff) revealLine(ff[0], false);
-    setStatus('debugging: F10 steps, F8 continues, Esc ends');
+    setStatus(t('debugging: F10 steps, F8 continues, Esc ends'));
   }
 
   function stopDebug() {
@@ -625,25 +632,26 @@
     if (dbg.follow && st.facts.length && dbg.k > 0 && !dbg.added.has(activeTab)) activeTab = st.facts[0].rel;
     $('dbgSlider').value = String(dbg.k);
     const stratum = st.stratum !== null ? dbg.r.strata[st.stratum] : null;
-    const where = stratum ? ` · stratum ${st.stratum + 1}: ${stratum.join(', ')}` : '';
+    const where = stratum ? ` · ${t('stratum {n}: {preds}', { n: st.stratum + 1, preds: stratum.join(', ') })}` : '';
     let what;
-    if (dbg.k === 0) what = `${st.facts.length} given fact(s), before any rule - ▶ Step (F10) applies the rules`;
-    else if (st.fixpoint) what = 'nothing new: the stratum is complete (its fixpoint)';
-    else what = `${st.facts.length} new fact(s) by ${[...st.rules].sort((a, b) => a - b).map(ruleLabel).join(', ')}`;
-    const end = dbg.k === max ? (dbg.r.stopped ? ` · ${dbg.r.stopped}` : ' · the end: this is the model') : '';
-    $('dbgInfo').innerHTML = `<strong>Step ${dbg.k}</strong> of ${max} · ${esc(what)}${esc(where)}${esc(end)}`;
-    $('dbgInfo').title = `Step ${dbg.k} of ${max} · ${what}${where}${end}`;
+    if (dbg.k === 0) what = t('{n} given fact(s), before any rule - ▶ Step (F10) applies the rules', { n: st.facts.length });
+    else if (st.fixpoint) what = t('nothing new: the stratum is complete (its fixpoint)');
+    else what = t('{n} new fact(s) by {rules}', { n: st.facts.length, rules: [...st.rules].sort((a, b) => a - b).map(ruleLabel).join(', ') });
+    const end = dbg.k === max ? (dbg.r.stopped ? ` · ${dbg.r.stopped}` : ` · ${t('the end: this is the model')}`) : '';
+    const head = t('Step {k} of {n}', { k: dbg.k, n: max });
+    $('dbgInfo').innerHTML = `<strong>${esc(head)}</strong> · ${esc(what)}${esc(where)}${esc(end)}`;
+    $('dbgInfo').title = `${head} · ${what}${where}${end}`;
     const SHOW = 200;
     const list = st.facts.slice(0, SHOW);
     const rels = new Map(dbg.r.relations.map((x) => [x.name, x]));
     $('dbgFacts').innerHTML = list.map((f) => {
       const row = rels.get(f.rel).rows[f.i];
-      return `<li data-rel="${esc(f.rel)}" data-i="${f.i}"${f.rule !== null ? ' title="Why? Show how this fact was derived"' : ''}>`
-        + `<span class="by">${f.rule !== null ? esc(ruleLabel(f.rule)) : 'given'}</span>${esc(factText(f.rel, row))}</li>`;
-    }).join('') + (st.facts.length > SHOW ? `<li class="more">and ${st.facts.length - SHOW} more</li>` : '');
+      return `<li data-rel="${esc(f.rel)}" data-i="${f.i}"${f.rule !== null ? ` title="${esc(t('Why? Show how this fact was derived'))}"` : ''}>`
+        + `<span class="by">${f.rule !== null ? esc(ruleLabel(f.rule)) : esc(t('given'))}</span>${esc(factText(f.rel, row))}</li>`;
+    }).join('') + (st.facts.length > SHOW ? `<li class="more">${esc(t('and {n} more', { n: st.facts.length - SHOW }))}</li>` : '');
     $('dbgBack').disabled = $('dbgFirst').disabled = dbg.k === 0;
     $('dbgNext').disabled = $('dbgCont').disabled = dbg.k === max;
-    $('dbgPlay').innerHTML = dbg.playing ? '&#9208; Pause' : '&#9205; Play';
+    $('dbgPlay').innerHTML = dbg.playing ? `&#9208; ${t('Pause')}` : `&#9205; ${t('Play')}`;
     render();
     const first = [...st.rules].map((ri) => dbg.r.rules[ri]?.line).filter(Boolean).sort((a, b) => a - b)[0];
     if (first) revealLine(first, false);
@@ -651,7 +659,7 @@
     const wrap = $('table');
     const keep = wrap.scrollTop;
     showResult(dbg.r, lastMs);
-    setStatus('debugging: F10 steps, F8 continues, Esc ends');
+    setStatus(t('debugging: F10 steps, F8 continues, Esc ends'));
     wrap.scrollTop = keep;
     const rows = wrap.querySelectorAll('tr.new');
     if (rows.length) {
@@ -740,7 +748,7 @@
     const rule = lastResult?.rules?.find((r) => r.line <= l && l <= (r.endLine ?? r.line));
     const at = rule ? rule.line : l;
     if (!rule && !breakpoints.has(at)) {
-      setStatus('A breakpoint goes on a rule: click the line number of a rule', true);
+      setStatus(t('A breakpoint goes on a rule: click the line number of a rule'), true);
       return;
     }
     if (breakpoints.has(at)) breakpoints.delete(at); else breakpoints.add(at);
@@ -825,7 +833,7 @@
         note.className = 'note';
         wrap.append(note);
       }
-      note.textContent = picture ? picture.error : 'Run the program to see its picture.';
+      note.textContent = picture ? picture.error : t('Run the program to see its picture.');
       $('picCount').textContent = '';
       return;
     }
@@ -844,7 +852,7 @@
     const frame = Math.min(Math.floor(picT), picture.frames - 1);
     $('picSlider').value = String(picT);
     $('picCount').textContent = `${frame + 1} / ${picture.frames}`;
-    $('picPlay').innerHTML = picPlaying ? '&#10074;&#10074; Pause' : '&#9654; Play';
+    $('picPlay').innerHTML = picPlaying ? `&#10074;&#10074; ${t('Pause')}` : `&#9654; ${t('Play')}`;
   }
 
   function playPicture() {
@@ -902,14 +910,14 @@
     b.disabled = true;
     picPlaying = false;
     try {
-      const blob = await DLQPicture.record(picture, DLQPicture.theme(), picture.frameMs ?? FRAME_MS, (f) => { b.textContent = `Recording ${Math.round(f * 100)}%`; });
+      const blob = await DLQPicture.record(picture, DLQPicture.theme(), picture.frameMs ?? FRAME_MS, (f) => { b.textContent = t('Recording {p}%', { p: Math.round(f * 100) }); });
       const name = examples[Number(select.value)]?.name ?? 'dlq-picture';
       download(`${name}.${blob.type.includes('mp4') ? 'mp4' : 'webm'}`, blob);
     } catch (e) {
       setStatus(e.message, true);
     } finally {
       b.disabled = false;
-      b.textContent = 'Video';
+      b.textContent = t('Video');
     }
   });
 
@@ -918,11 +926,11 @@
     const note = $('graphNote');
     const g = graphList().find((x) => x.kind === activeGraph);
     if (!g) {
-      wrap.innerHTML = `<div class="note">${lastResult ? 'No graphs: the program has errors.' : 'Run the program to see its graphs.'}</div>`;
+      wrap.innerHTML = `<div class="note">${lastResult ? t('No graphs: the program has errors.') : t('Run the program to see its graphs.')}</div>`;
       note.textContent = '';
       return;
     }
-    note.textContent = g.kind === 'derivation' ? 'Click a fact to explain it in turn.' : 'Click a node to go to its definition.';
+    note.textContent = g.kind === 'derivation' ? t('Click a fact to explain it in turn.') : t('Click a node to go to its definition.');
     wrap.innerHTML = g.svg;
     wrap.querySelectorAll('.g-node').forEach((el) => el.addEventListener('click', () => nodeClicked(g, el.dataset.id)));
     // while stepping: the predicates the step derived facts of, and the rules that derived them
@@ -984,19 +992,19 @@
   }
 
   function showFocus() {
-    const t = focus.targets[focus.cur];
-    focus.mark = [t.a, t.b];
-    focus.mentions = focus.targets.filter((x) => x !== t).map((x) => [x.a, x.b]);
+    const tb = focus.targets[focus.cur];
+    focus.mark = [tb.a, tb.b];
+    focus.mentions = focus.targets.filter((x) => x !== tb).map((x) => [x.a, x.b]);
     focus.flash = true;
     if (leftView !== 'program') setLeftView('program');
     src.focus({ preventScroll: true });
-    src.setSelectionRange(t.a, t.a);
+    src.setSelectionRange(tb.a, tb.a);
     render();
-    revealLine(t.from, true);
+    revealLine(tb.from, true);
     const n = focus.targets.length;
     $('graphNote').textContent = focus.name && n > 1
-      ? `${focus.name}: ${focus.cur + 1} of ${n} places it is mentioned. Click the node again for the next.`
-      : 'Click a node to go to its definition.';
+      ? t('{name}: {k} of {n} places it is mentioned. Click the node again for the next.', { name: focus.name, k: focus.cur + 1, n })
+      : t('Click a node to go to its definition.');
   }
 
   function factText(name, row) {
@@ -1023,8 +1031,10 @@
       const f = rel.from?.[i];
       const agg = f && f.length === 1;
       const cls = `${rel.ext ? 'ext' : 'idb'}${agg ? ' agg' : ''}${key === target ? ' target' : ''}`;
-      const title = rel.ext ? 'a given fact' : `derived at step ${rel.steps[i]}${f ? ` by R${f[0] + 1}${agg ? ' (an aggregate over its group)' : ''}` : ''}`;
-      lines.push(['N', key, clean(factText(name, rel.rows[i]) + (agg ? '\n(aggregate)' : '')), 'b', cls, clean(title)].join('\t'));
+      const title = rel.ext ? t('a given fact') : !f ? t('derived at step {k}', { k: rel.steps[i] }) : agg
+        ? t('derived at step {k} by {rule} (an aggregate over its group)', { k: rel.steps[i], rule: `R${f[0] + 1}` })
+        : t('derived at step {k} by {rule}', { k: rel.steps[i], rule: `R${f[0] + 1}` });
+      lines.push(['N', key, clean(factText(name, rel.rows[i]) + (agg ? `\n${t('(aggregate)')}` : '')), 'b', cls, clean(title)].join('\t'));
       if (!f) continue;
       for (let j = 1; j + 1 < f.length; j += 2) {
         queue.push([f[j], f[j + 1]]);
@@ -1041,7 +1051,7 @@
       }
     }
     const rel = byName.get(relName);
-    const text = [['G', 'derivation', clean(`Why ${factText(relName, rel.rows[row])}`), 'U'].join('\t'), ...lines].join('\n');
+    const text = [['G', 'derivation', clean(t('Why {fact}', { fact: factText(relName, rel.rows[row]) })), 'U'].join('\t'), ...lines].join('\n');
     const enc = new TextEncoder().encode(text);
     const [p, cap] = put(engine, enc);
     const n = engine.dlq_render(p, enc.length);
@@ -1051,7 +1061,7 @@
       setStatus(g.error, true);
       return;
     }
-    g.title = `Why ${factText(relName, rel.rows[row])}${seen.size >= LIMIT ? ` (first ${LIMIT} facts)` : ''}`;
+    g.title = `${t('Why {fact}', { fact: factText(relName, rel.rows[row]) })}${seen.size >= LIMIT ? ` ${t('(first {n} facts)', { n: LIMIT })}` : ''}`;
     g.target = target;
     explained = g;
     activeGraph = 'derivation';
@@ -1146,9 +1156,9 @@
     if (!currentTable) return;
     try {
       await navigator.clipboard.writeText(tsvOf(currentTable.columns, currentTable.rows));
-      setStatus(`copied ${currentTable.rows.length} row(s) of ${currentTable.name}`);
+      setStatus(t('copied {n} row(s) of {name}', { n: currentTable.rows.length, name: currentTable.name }));
     } catch {
-      setStatus('the browser did not allow copying; use CSV instead', true);
+      setStatus(t('the browser did not allow copying; use CSV instead'), true);
     }
   });
   $('csvTable').addEventListener('click', () => {
@@ -1189,13 +1199,13 @@
       const chip = document.createElement('span');
       const ok = f.report && f.report.ok;
       chip.className = ok ? 'chip' : 'chip bad';
-      const tables = ok ? f.report.tables.map((t) => `${t.name} (${t.rows})`).join(', ') : (f.report?.message ?? 'not loaded');
+      const tables = ok ? f.report.tables.map((t) => `${t.name} (${t.rows})`).join(', ') : (f.report?.message ?? t('not loaded'));
       chip.title = tables;
       chip.textContent = f.label || f.name;
       const x = document.createElement('button');
       x.type = 'button';
       x.textContent = '×';
-      x.title = `remove ${f.label || f.name}`;
+      x.title = t('remove {name}', { name: f.label || f.name });
       x.addEventListener('click', () => {
         dataFiles.splice(i, 1);
         engine.dlq_data_clear();
@@ -1242,7 +1252,19 @@
   });
   document.addEventListener('click', closeExportMenu);
 
-  // ---- help: the keys, and the guide ----
+  // ---- help: the keys, the guide, the language ----
+
+  {
+    const lang = window.DLQi18n?.lang ?? 'en';
+    const sel = $('langSel');
+    sel.replaceChildren(...(window.DLQi18n?.languages ?? [['en', 'English']]).map(([code, name]) => new Option(name, code)));
+    sel.value = lang;
+    sel.addEventListener('change', () => window.DLQi18n?.choose(sel.value));
+    // the guide and the home page in the same language
+    const home = lang === 'en' ? '../' : `../${lang}/`;
+    document.querySelector('.help-guide').href = `${home}guide/`;
+    document.querySelector('.bar .brand').href = home;
+  }
 
   const helpMenu = $('helpMenu');
   const helpBtn = $('helpBtn');
@@ -1276,11 +1298,11 @@
       try {
         r = await safeCall(src.value, modeCode() | 4);
       } catch (err) {
-        setStatus(`engine error: ${err.message}`, true);
+        setStatus(t('engine error: {message}', { message: err.message }), true);
         return;
       }
       if (!r.sql) {
-        setStatus('nothing to export: the program did not run', true);
+        setStatus(t('nothing to export: the program did not run'), true);
         return;
       }
       download('dlq-model.sql', r.sql, 'application/sql');
@@ -1477,15 +1499,14 @@
     const known = new Set(outline.preds.map((p) => p.name.toLowerCase()));
     const stray = fileTables.filter((t) => !known.has(t.name.toLowerCase()));
     if (!preds.length) {
-      wrap.innerHTML = '<div class="dempty">This program declares no <code>ext</code> predicates and has no facts. '
-        + 'Declare one in the program, e.g. <code>arc(beg string, end_ string, len int) ext;</code>, and its table appears here.</div>';
+      wrap.innerHTML = `<div class="dempty">${t('This program declares no <code>ext</code> predicates and has no facts. Declare one in the program, e.g. <code>arc(beg string, end_ string, len int) ext;</code>, and its table appears here.')}</div>`;
       return;
     }
     wrap.replaceChildren(...preds.map(dataCard));
     if (stray.length) {
       const note = document.createElement('div');
       note.className = 'dempty';
-      note.textContent = `Loaded but matching no predicate: ${stray.map((t) => `${t.name} (${t.source})`).join(', ')}.`;
+      note.textContent = t('Loaded but matching no predicate: {tables}.', { tables: stray.map((x) => `${x.name} (${x.source})`).join(', ') });
       wrap.append(note);
     }
     if (focus && focus.pred) {
@@ -1509,8 +1530,8 @@
     card.className = 'dcard';
     const head = document.createElement('div');
     head.className = 'dhead';
-    head.innerHTML = `<h3>${esc(p.name)}</h3>${p.ext ? '<span class="badge" title="its facts come from outside the rules">ext</span>' : ''}`
-      + `<span class="counts">${facts.length} in the program${fileTotal ? ` · ${fileTotal} from files` : ''}</span>`;
+    head.innerHTML = `<h3>${esc(p.name)}</h3>${p.ext ? `<span class="badge" title="${esc(t('its facts come from outside the rules'))}">ext</span>` : ''}`
+      + `<span class="counts">${t('{n} in the program', { n: facts.length })}${fileTotal ? ` · ${t('{n} from files', { n: fileTotal })}` : ''}</span>`;
     const button = (label, title, onClick) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -1524,7 +1545,7 @@
     const paste = document.createElement('div');
     paste.className = 'dpaste';
     paste.hidden = true;
-    button('+ Row', 'Add a row to the program', () => {
+    button(t('+ Row'), t('Add a row to the program'), () => {
       writeFacts(p.name, [...rows, p.fields.map((f) => literalFor(f.type, isNumeric(f.type) ? '0' : ''))]);
       setTimeout(() => {
         const ins = $('dataWrap').querySelectorAll(`input[data-pred="${CSS.escape(p.name)}"][data-col="0"]`);
@@ -1532,7 +1553,7 @@
         ins[ins.length - 1]?.select();
       }, 0);
     });
-    button('Paste…', 'Paste rows from a spreadsheet or CSV', () => {
+    button(t('Paste…'), t('Paste rows from a spreadsheet or CSV'), () => {
       paste.hidden = !paste.hidden;
       if (!paste.hidden) paste.querySelector('textarea').focus();
     });
@@ -1551,8 +1572,8 @@
       renderData();
       runProgram();
     });
-    button('Load file…', `Load a CSV file as rows of ${p.name}`, () => picker.click());
-    button('CSV', 'Download this table as CSV', () => {
+    button(t('Load file…'), t('Load a CSV file as rows of {name}', { name: p.name }), () => picker.click());
+    button('CSV', t('Download this table as CSV'), () => {
       download(`${p.name}.csv`, csvOf(p.fields.map((f) => f.name), [...shown, ...fileRows.map((x) => x.row)]), 'text/csv');
     });
     head.append(picker);
@@ -1580,7 +1601,7 @@
           const lit = literalFor(f.type, input.value);
           if (lit === null) {
             input.classList.add('bad');
-            setStatus(`${p.name}.${f.name} is ${f.type}: '${input.value}' is not one`, true);
+            setStatus(t("{field} is {type}: '{value}' is not one", { field: `${p.name}.${f.name}`, type: f.type, value: input.value }), true);
             return;
           }
           input.classList.remove('bad');
@@ -1597,7 +1618,7 @@
       del.type = 'button';
       del.className = 'del';
       del.textContent = '×';
-      del.title = 'Delete this row from the program';
+      del.title = t('Delete this row from the program');
       del.addEventListener('click', () => writeFacts(p.name, rows.filter((_, k) => k !== i)));
       act.append(del);
       tr.append(act);
@@ -1607,7 +1628,7 @@
     for (const { row, source } of fileRows.slice(0, FILE_ROWS)) {
       const tr = document.createElement('tr');
       tr.className = 'file';
-      tr.title = `from ${source}`;
+      tr.title = t('from {source}', { source });
       tr.innerHTML = row.map((v) => `<td>${esc(v ?? '')}</td>`).join('') + `<td class="src">${esc(source)}</td>`;
       body.append(tr);
     }
@@ -1616,18 +1637,18 @@
     if (fileRows.length > FILE_ROWS || fileTotal > fileRows.length) {
       const more = document.createElement('div');
       more.className = 'dfoot';
-      more.textContent = `Showing ${Math.min(FILE_ROWS, fileRows.length)} of ${fileTotal} rows from files.`;
+      more.textContent = t('Showing {n} of {total} rows from files.', { n: Math.min(FILE_ROWS, fileRows.length), total: fileTotal });
       card.append(more);
     }
     if (!rows.length && !fileRows.length) {
       const none = document.createElement('div');
       none.className = 'dfoot';
-      none.textContent = 'No facts yet: add a row, paste rows, or load a file.';
+      none.textContent = t('No facts yet: add a row, paste rows, or load a file.');
       card.append(none);
     }
 
-    paste.innerHTML = '<textarea placeholder="One row per line; columns separated by tabs (as copied from a spreadsheet), commas or semicolons. A header row with the column names is skipped."></textarea>'
-      + '<div class="dfoot"><button type="button" class="ghost small" data-act="add">Add rows</button><button type="button" class="ghost small" data-act="cancel">Cancel</button><span class="msg"></span></div>';
+    paste.innerHTML = `<textarea placeholder="${esc(t('One row per line; columns separated by tabs (as copied from a spreadsheet), commas or semicolons. A header row with the column names is skipped.'))}"></textarea>`
+      + `<div class="dfoot"><button type="button" class="ghost small" data-act="add">${t('Add rows')}</button><button type="button" class="ghost small" data-act="cancel">${t('Cancel')}</button><span class="msg"></span></div>`;
     paste.addEventListener('click', (e) => {
       const act = e.target.closest('button')?.dataset.act;
       if (act === 'cancel') paste.hidden = true;
@@ -1638,7 +1659,7 @@
       const added = [];
       for (const [n, cells] of lines.entries()) {
         if (cells.length !== p.fields.length) {
-          msg.textContent = `line ${n + 1}: ${cells.length} column(s), ${p.name} has ${p.fields.length}`;
+          msg.textContent = t('line {line}: {n} column(s), {name} has {m}', { line: n + 1, n: cells.length, name: p.name, m: p.fields.length });
           return;
         }
         const lits = cells.map((v, c) => literalFor(p.fields[c].type, v));
@@ -1658,34 +1679,34 @@
   // ---- autocompletion ----
 
   const TYPES = [
-    ['counter', 'numbers each derived fact'],
-    ['int', 'integer'],
-    ['real', 'floating point number'],
-    ['date', 'date (kept as a string)'],
-    ['string', 'text'],
-    ['string[n]', 'text of at most n characters'],
+    ['counter', t('numbers each derived fact')],
+    ['int', t('integer')],
+    ['real', t('floating point number')],
+    ['date', t('date (kept as a string)')],
+    ['string', t('text')],
+    ['string[n]', t('text of at most n characters')],
   ];
   const COMPARISONS = [
     ['lt', 'lt(A, B): A < B'],
     ['gt', 'gt(A, B): A > B'],
     ['le', 'le(A, B): A ≤ B'],
     ['ge', 'ge(A, B): A ≥ B'],
-    ['eq', 'eq(A, B): A = B; binds A when it is unbound'],
+    ['eq', t('eq(A, B): A = B; binds A when it is unbound')],
     ['ne', 'ne(A, B): A ≠ B'],
   ];
   const FUNCTIONS = [
     ['abs', 'abs(X)'],
-    ['min', 'min(A, B); in a head, min(X) is an aggregate'],
-    ['max', 'max(A, B); in a head, max(X) is an aggregate'],
+    ['min', t('min(A, B); in a head, min(X) is an aggregate')],
+    ['max', t('max(A, B); in a head, max(X) is an aggregate')],
     ['mod', 'mod(A, B)'],
-    ['int', 'int(X): to an integer'],
-    ['real', 'real(X): to a real'],
-    ['str', 'str(X): to a string'],
-    ['len', 'len(S): length of a string'],
+    ['int', t('int(X): to an integer')],
+    ['real', t('real(X): to a real')],
+    ['str', t('str(X): to a string')],
+    ['len', t('len(S): length of a string')],
     ['concat', 'concat(A, B, …)'],
-    ['count', 'count() or count(X): aggregate, in a head'],
-    ['sum', 'sum(X): aggregate, in a head'],
-    ['avg', 'avg(X): aggregate, in a head'],
+    ['count', t('count() or count(X): aggregate, in a head')],
+    ['sum', t('sum(X): aggregate, in a head')],
+    ['avg', t('avg(X): aggregate, in a head')],
   ];
   const SECTIONS = ['declare', 'facts', 'rules', 'restrictions', 'weak', 'goal'];
   const WORD_END = /[\p{L}_][\p{L}\p{N}_]*$/u;
@@ -1736,7 +1757,7 @@
         return { list, typePosition: true };
       }
       if (/\)\s*$/.test(sinceItem)) {
-        add('ext', 'its facts come from outside: a facts section or data files', 'ext', 'keyword');
+        add('ext', t('its facts come from outside: a facts section or data files'), 'ext', 'keyword');
         return { list, typePosition: false };
       }
       if (/[(,]\s*$/.test(sinceItem) || /[(,]\s*$/.test(head)) return { list: [], typePosition: false }; // a field name is being typed
@@ -1757,8 +1778,8 @@
     for (const p of outline?.preds ?? []) {
       add(p.name, `${p.name}(${p.fields.map((f) => `${f.name} ${f.type}`).join(', ')})${p.ext ? ' ext' : ''}`, `${p.name}(`, 'predicate');
     }
-    if (section === 'restrictions') add('incorr_db', 'incorr_db(message) :- body; reports a violation', 'incorr_db(', 'restriction');
-    if (section === 'weak') add('penalty', 'penalty(weight, level) :- body; a cost for each way the body holds', 'penalty(', 'restriction');
+    if (section === 'restrictions') add('incorr_db', t('incorr_db(message) :- body; reports a violation'), 'incorr_db(', 'restriction');
+    if (section === 'weak') add('penalty', t('penalty(weight, level) :- body; a cost for each way the body holds'), 'penalty(', 'restriction');
     if (section !== 'declare') {
       COMPARISONS.forEach(([n, d]) => add(n, d, `${n}(`, 'comparison'));
       FUNCTIONS.forEach(([n, d]) => add(n, d, `${n}(`, 'function'));
@@ -1901,10 +1922,12 @@
     const errors = !r || r.diagnostics.some((d) => d.severity === 'error');
     b.disabled = errors;
     b.title = !errors
-      ? `Debug: run the program step by step, as the evaluation goes${modeCode() !== 0 ? ' (in Compute)' : ''} - F10 the next step, F8 on to the next breakpoint (click a rule's line number to set one), Esc ends`
+      ? (modeCode() !== 0
+        ? t("Debug: run the program step by step, as the evaluation goes (in Compute) - F10 the next step, F8 on to the next breakpoint (click a rule's line number to set one), Esc ends")
+        : t("Debug: run the program step by step, as the evaluation goes - F10 the next step, F8 on to the next breakpoint (click a rule's line number to set one), Esc ends"))
       : modeCode() !== 0 && r && !diags.some((d) => d.severity === 'error')
-        ? 'Debug replays Compute, and this program runs only in Search; the Picture tab plays the search as a film'
-        : 'Debug needs a program Compute can run: correct the errors first';
+        ? t('Debug replays Compute, and this program runs only in Search; the Picture tab plays the search as a film')
+        : t('Debug needs a program Compute can run: correct the errors first');
   }
   modeSel.addEventListener('change', () => {
     writeStore(MODE_KEY, modeSel.value);
@@ -1919,14 +1942,14 @@
   // Choosing an example (again) loads it.
   const examples = window.DLQ_EXAMPLES || [];
   const select = $('examples');
-  const edited = new Option('Edited program', '');
+  const edited = new Option(t('Edited program'), '');
   edited.disabled = true;
-  select.append(edited, ...examples.map((ex, i) => new Option(`Example: ${ex.name}`, String(i))));
+  select.append(edited, ...examples.map((ex, i) => new Option(t('Example: {name}', { name: ex.name }), String(i))));
   function showLoadedExample() {
     const i = examples.findIndex((ex) => ex.source === src.value);
     edited.hidden = i >= 0;
     select.value = i >= 0 ? String(i) : '';
-    select.title = i >= 0 ? 'Load an example program' : 'The program has been edited; choose an example to load it (your edits are replaced)';
+    select.title = i >= 0 ? t('Load an example program') : t('The program has been edited; choose an example to load it (your edits are replaced)');
   }
   select.addEventListener('change', () => {
     const ex = examples[Number(select.value)];
@@ -2026,12 +2049,12 @@
       engine = await instantiate();
       runBtn.disabled = false;
       syncStepButton();
-      setStatus('ready — Ctrl+Enter runs');
+      setStatus(t('ready — Ctrl+Enter runs'));
       const first = !readStore(SEEN_KEY);
       await runProgram();
       await applyLink();
       // a first visit gets one hint, once
-      if (first && !link.toString()) setStatus('New here? Run, or Debug to go step by step; ? opens the keys and the guide');
+      if (first && !link.toString()) setStatus(t('New here? Run, or Debug to go step by step; ? opens the keys and the guide'));
       writeStore(SEEN_KEY, '1');
       document.documentElement.dataset.ready = '1'; // for the guide's screenshots
     } catch (e) {

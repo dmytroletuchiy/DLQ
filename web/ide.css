@@ -200,6 +200,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 .help-keys td:first-child { white-space: nowrap; }
 .menu.help kbd { font: 11px var(--mono); padding: 0 4px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--bg); }
 .help-guide { font-weight: 600; color: var(--accent); }
+.help-lang { display: flex; align-items: center; gap: 8px; color: var(--muted); }
 
 /* Result table toolbar and tab groups */
 .table-bar { display: flex; align-items: center; gap: 6px; padding: 6px 16px; border-bottom: 1px solid var(--line); }

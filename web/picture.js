@@ -63,6 +63,9 @@
 (function () {
   'use strict';
 
+  // a text in the page's language (English, the source, when there is no table)
+  const t = (text, vars) => (window.DLQi18n ? window.DLQi18n.t(text, vars) : text.replace(/\{(\w+)\}/g, (all, k) => (vars && k in vars ? String(vars[k]) : all)));
+
   // ---- reading the result ----
 
   function relationsOf(result, model) {
@@ -75,7 +78,7 @@
 
   function need(rels, name) {
     const r = rels.find((x) => x.name === name);
-    if (!r) throw new Error(`the picture needs a relation '${name}'`);
+    if (!r) throw new Error(t("the picture needs a relation '{name}'", { name }));
     return r;
   }
 
@@ -116,7 +119,7 @@
     const rels = relationsOf(result, 0);
     const plan = need(rels, planName);
     const start = need(rels, startName);
-    if (!start.rows.length) throw new Error(`'${startName}' has no rows`);
+    if (!start.rows.length) throw new Error(t("'{relation}' has no rows", { relation: startName }));
     const places = start.rows[0].map(String);
     const listed = rels.find((x) => x.name === stickName);
     const sticks = listed ? listed.rows.map((r) => String(r[0])) : [...new Set(places.concat(plan.rows.flatMap((r) => [String(r[2]), String(r[3])])))];
@@ -130,8 +133,8 @@
     }
 
     const caption = (i) => (i === 0
-      ? `${rings} rings on ${places[0]}: move them to ${states[states.length - 1][0]}, never a larger ring on a smaller one`
-      : `Move ${i} of ${moves.length}: ring ${moves[i - 1].ring}, ${moves[i - 1].from} → ${moves[i - 1].to}`);
+      ? t('{rings} rings on {from}: move them to {to}, never a larger ring on a smaller one', { rings, from: places[0], to: states[states.length - 1][0] })
+      : t('Move {i} of {n}: ring {ring}, {from} → {to}', { i, n: moves.length, ring: moves[i - 1].ring, from: moves[i - 1].from, to: moves[i - 1].to }));
 
     function draw(ctx, w, h, i, p, th) {
       const base = h * 0.78;
@@ -295,7 +298,7 @@
       return film(result, {
         state: colours,
         draw: drawMap,
-        describe: (f) => (f.pred === colourName ? `${f.row[0]} takes ${f.row[1]}` : null),
+        describe: (f) => (f.pred === colourName ? t('{region} takes {colour}', { region: f.row[0], colour: f.row[1] }) : null),
       });
     }
 
@@ -312,16 +315,22 @@
       for (let k = 0; k <= run.length; k++) frames.push({ m, k });
     });
     if (!frames.length) frames.push({ m: -1, k: 0 });
-    const label = result.search ? (m) => `Model ${m + 1} of ${runs.length}` : () => 'The model';
     const shownAt = (f) => new Map((f.m >= 0 ? runs[f.m].slice(0, f.k) : []).map((x) => [x.node, x.colour]));
 
     const caption = (i) => {
       const f = frames[i];
-      if (f.m < 0) return 'No colouring was found';
+      if (f.m < 0) return t('No colouring was found');
       const run = runs[f.m];
-      if (f.k === 0) return `${label(f.m)}: the map before it is coloured`;
+      const vars = { i: f.m + 1, n: runs.length };
+      if (f.k === 0) return result.search ? t('Model {i} of {n}: the map before it is coloured', vars) : t('The model: the map before it is coloured');
       const x = run[f.k - 1];
-      return `${label(f.m)}: ${x.node} takes ${x.colour}${f.k === run.length ? ` — every region coloured${costNote(modelCost(result, f.m)).replace(' — ', ', ')}` : ''}`;
+      vars.region = x.node;
+      vars.colour = x.colour;
+      if (f.k < run.length) return result.search ? t('Model {i} of {n}: {region} takes {colour}', vars) : t('The model: {region} takes {colour}', vars);
+      const done = result.search
+        ? t('Model {i} of {n}: {region} takes {colour} — every region coloured', vars)
+        : t('The model: {region} takes {colour} — every region coloured', vars);
+      return `${done}${costNote(modelCost(result, f.m)).replace(' — ', ', ')}`;
     };
 
     function draw(ctx, w, h, i, p, th) {
@@ -391,8 +400,8 @@
   /** Positions of a graph laid out in the box, from layoutGraph's unit square. */
   function placer(at, w, h, pad) {
     return (v) => {
-      const [u, t] = at.get(v);
-      return [pad + u * (w - 2 * pad), pad + t * (h - 2 * pad)];
+      const [u, s] = at.get(v);
+      return [pad + u * (w - 2 * pad), pad + s * (h - 2 * pad)];
     };
   }
 
@@ -404,7 +413,7 @@
     const rels = relationsOf(result, 0);
     const plan = need(rels, planName);
     const start = need(rels, startName);
-    if (!start.rows.length) throw new Error(`'${startName}' has no rows`);
+    if (!start.rows.length) throw new Error(t("'{relation}' has no rows", { relation: startName }));
     const blocks = start.columns.map(String);
     const first = new Map(blocks.map((b, k) => [b, String(start.rows[0][k])]));
     const moves = plan.rows.slice().sort((a, b) => a[0] - b[0]).map((r) => ({ block: String(r[1]), to: String(r[2]) }));
@@ -421,10 +430,17 @@
       while (st.get(x) !== 'table' && blocks.includes(st.get(x)) && h < blocks.length) { x = st.get(x); h++; }
       return [blocks.indexOf(x), h];
     };
-    const on = (st, b) => (st.get(b) === 'table' ? 'the table' : st.get(b));
-    const caption = (i) => (i === 0
-      ? `Start: ${blocks.filter((b) => first.get(b) !== 'table').map((b) => `${b} on ${first.get(b)}`).join(', ') || 'every block on the table'}`
-      : `Move ${i} of ${moves.length}: ${moves[i - 1].block} onto ${on(states[i], moves[i - 1].block)}`);
+    const caption = (i) => {
+      if (i === 0) {
+        const stacked = blocks.filter((b) => first.get(b) !== 'table').map((b) => t('{block} on {below}', { block: b, below: first.get(b) })).join(', ');
+        return stacked ? t('Start: {blocks}', { blocks: stacked }) : t('Start: every block on the table');
+      }
+      const { block } = moves[i - 1];
+      const below = states[i].get(block);
+      return below === 'table'
+        ? t('Move {i} of {n}: {block} onto the table', { i, n: moves.length, block })
+        : t('Move {i} of {n}: {block} onto {below}', { i, n: moves.length, block, below });
+    };
 
     function draw(ctx, w, h, i, p, th) {
       const n = blocks.length;
@@ -482,27 +498,27 @@
     const people = [...new Set([...seatings.flatMap((s) => [...s.keys()]), ...likes.flat(), ...dislikes.flat(), ...fired.map((x) => x[0])])].sort();
     const tables = [...new Set([...seatings.flatMap((s) => [...s.values()]), ...fired.map((x) => x[1])])]
       .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-    const seats = Math.max(1, ...seatings.flatMap((s) => tables.map((t) => [...s.values()].filter((x) => x === t).length)));
+    const seats = Math.max(1, ...seatings.flatMap((s) => tables.map((tb) => [...s.values()].filter((x) => x === tb).length)));
 
     function drawSeats(ctx, w, h, now, next, p, th) {
       if (!tables.length) return;
       const cols = tables.length;
       const R = Math.min((w / cols) * 0.26, h * 0.22);
-      const centre = (t) => [(w / cols) * (tables.indexOf(t) + 0.5), h * 0.44];
+      const centre = (tb) => [(w / cols) * (tables.indexOf(tb) + 0.5), h * 0.44];
       const pr = Math.max(14, Math.min(30, R * 0.34));
       const spot = (s, person) => {
-        const t = s.get(person);
-        if (t === undefined) {
+        const tb = s.get(person);
+        if (tb === undefined) {
           // waiting in a row below the tables
           const waiting = people.filter((x) => !s.has(x));
           const k = waiting.indexOf(person);
           const gap = Math.min(pr * 2.6, (w - 2 * pr) / Math.max(1, waiting.length));
           return [w / 2 + (k - (waiting.length - 1) / 2) * gap, h - pr - 4];
         }
-        const mates = people.filter((x) => s.get(x) === t);
+        const mates = people.filter((x) => s.get(x) === tb);
         const k = mates.indexOf(person);
         const a = -Math.PI / 2 + (2 * Math.PI * k) / Math.max(seats, mates.length);
-        const [cx, cy] = centre(t);
+        const [cx, cy] = centre(tb);
         return [cx + Math.cos(a) * R * 1.55, cy + Math.sin(a) * R * 1.55];
       };
       const q = next ? ease(p) : 0;
@@ -512,14 +528,14 @@
         const b = spot(next, x);
         return [x, [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q]];
       }));
-      for (const t of tables) {
-        const [cx, cy] = centre(t);
+      for (const tb of tables) {
+        const [cx, cy] = centre(tb);
         ctx.beginPath();
         ctx.arc(cx, cy, R, 0, 2 * Math.PI);
         ctx.fillStyle = th.line;
         ctx.fill();
         // a numbered table is 'table 2'; a named group keeps its name
-        haloText(ctx, /^\d+$/.test(t) ? `table ${t}` : t, cx, cy, Math.max(12, Math.round(R * 0.22)), th, '600', th.muted);
+        haloText(ctx, /^\d+$/.test(tb) ? t('table {table}', { table: tb }) : tb, cx, cy, Math.max(12, Math.round(R * 0.22)), th, '600', th.muted);
       }
       // friends and foes are joined once both sit down
       const seated = (x) => now.has(x) || (next !== null && next.has(x));
@@ -533,14 +549,20 @@
       return film(result, {
         state: (facts) => new Map(facts.filter((f) => f.pred === atName).map((f) => [String(f.row[0]), String(f.row[1])])),
         draw: drawSeats,
-        describe: (f) => (f.pred === atName ? `${f.row[0]} sits at table ${f.row[1]}` : null),
+        describe: (f) => (f.pred === atName ? t('{person} sits at table {table}', { person: f.row[0], table: f.row[1] }) : null),
       });
     }
 
     const frames = Math.max(1, seatings.length);
-    const caption = (i) => (!seatings.length
-      ? 'No seating was found'
-      : `${result.search ? `Seating ${i + 1} of ${seatings.length}` : 'The seating'}: ${tables.map((t) => `${/^\d+$/.test(t) ? 'table ' : ''}${t}: ${people.filter((x) => seatings[i].get(x) === t).join(', ')}`).join(' · ')}${costNote(modelCost(result, i))}`);
+    const caption = (i) => {
+      if (!seatings.length) return t('No seating was found');
+      const byTable = tables.map((tb) => {
+        const guests = people.filter((x) => seatings[i].get(x) === tb).join(', ');
+        return /^\d+$/.test(tb) ? t('table {table}: {people}', { table: tb, people: guests }) : `${tb}: ${guests}`;
+      }).join(' · ');
+      const text = result.search ? t('Seating {i} of {n}: {tables}', { i: i + 1, n: seatings.length, tables: byTable }) : t('The seating: {tables}', { tables: byTable });
+      return `${text}${costNote(modelCost(result, i))}`;
+    };
 
     function draw(ctx, w, h, i, p, th) {
       if (!seatings.length) return;
@@ -587,15 +609,20 @@
       return film(result, {
         state: (facts) => pairsOf(facts.filter((f) => f.pred === chosenName).map((f) => f.row)),
         draw: drawPairs,
-        describe: (f) => (f.pred === chosenName ? `${f.row[0]} takes ${f.row[1]}` : null),
+        describe: (f) => (f.pred === chosenName ? t('{who} takes {what}', { who: f.row[0], what: f.row[1] }) : null),
       });
     }
 
     const models = result.search ? result.models.map((_, i) => relationsOf(result, i)) : [first];
     const chosen = models.map((rels) => pairsOf(need(rels, chosenName).rows));
-    const caption = (i) => (chosen.length
-      ? `${result.search ? `Model ${i + 1} of ${chosen.length}` : 'The model'}: ${[...chosen[i]].join(', ') || 'no pairs'}${costNote(modelCost(result, i))}`
-      : 'No model was found');
+    const caption = (i) => {
+      if (!chosen.length) return t('No model was found');
+      const vars = { i: i + 1, n: chosen.length, pairs: [...chosen[i]].join(', ') };
+      let text;
+      if (vars.pairs) text = result.search ? t('Model {i} of {n}: {pairs}', vars) : t('The model: {pairs}', vars);
+      else text = result.search ? t('Model {i} of {n}: no pairs', vars) : t('The model: no pairs');
+      return `${text}${costNote(modelCost(result, i))}`;
+    };
     return {
       frames: Math.max(1, chosen.length),
       caption,
@@ -641,7 +668,7 @@
       return film(result, {
         state: (facts) => pickedOf(facts.filter((f) => f.pred === pickedName).map((f) => f.row)),
         draw: drawPicked,
-        describe: (f) => (f.pred === pickedName ? `${f.row[0]} is picked` : null),
+        describe: (f) => (f.pred === pickedName ? t('{node} is picked', { node: f.row[0] }) : null),
       });
     }
 
@@ -649,9 +676,14 @@
     const picked = models.map((rels) => pickedOf(need(rels, pickedName).rows));
     return {
       frames: Math.max(1, picked.length),
-      caption: (i) => (picked.length
-        ? `${result.search ? `Model ${i + 1} of ${picked.length}` : 'The model'}: ${[...picked[i]].join(', ') || 'nothing'} picked${costNote(modelCost(result, i))}`
-        : 'No model was found'),
+      caption: (i) => {
+        if (!picked.length) return t('No model was found');
+        const vars = { i: i + 1, n: picked.length, nodes: [...picked[i]].join(', ') };
+        let text;
+        if (vars.nodes) text = result.search ? t('Model {i} of {n}: {nodes} picked', vars) : t('The model: {nodes} picked', vars);
+        else text = result.search ? t('Model {i} of {n}: nothing picked', vars) : t('The model: nothing picked');
+        return `${text}${costNote(modelCost(result, i))}`;
+      },
       draw: (ctx, w, h, i, p, th) => drawPicked(ctx, w, h, picked[i] ?? new Set(), picked[i + 1] ?? null, p, th),
     };
   }
@@ -705,12 +737,12 @@
     ctx.moveTo(a[0], a[1]);
     ctx.quadraticCurveTo(c[0], c[1], b[0], b[1]);
     ctx.stroke();
-    const t = Math.atan2(b[1] - c[1], b[0] - c[0]);
+    const ang = Math.atan2(b[1] - c[1], b[0] - c[0]);
     const hd = 7 + width;
     ctx.beginPath();
     ctx.moveTo(b[0], b[1]);
-    ctx.lineTo(b[0] - hd * Math.cos(t - 0.4), b[1] - hd * Math.sin(t - 0.4));
-    ctx.lineTo(b[0] - hd * Math.cos(t + 0.4), b[1] - hd * Math.sin(t + 0.4));
+    ctx.lineTo(b[0] - hd * Math.cos(ang - 0.4), b[1] - hd * Math.sin(ang - 0.4));
+    ctx.lineTo(b[0] - hd * Math.cos(ang + 0.4), b[1] - hd * Math.sin(ang + 0.4));
     ctx.closePath();
     ctx.fill();
   }
@@ -719,7 +751,7 @@
   const modelCost = (result, i) => (result.search ? result.models?.[i]?.cost : result.cost) ?? [];
   /** " — cost 6" or " — cost 0 at level 2, 6 at level 1"; nothing without weak constraints. */
   const costNote = (cost) => (cost && cost.length
-    ? ` — cost ${cost.map((c) => (cost.length > 1 ? `${c.weight} at level ${c.level}` : String(c.weight))).join(', ')}`
+    ? ` — ${t('cost {cost}', { cost: cost.map((c) => (cost.length > 1 ? t('{weight} at level {level}', { weight: c.weight, level: c.level }) : String(c.weight))).join(', ') })}`
     : '');
   /** Compares two costs: the higher levels first (as the engine does). */
   function compareCost(a, b) {
@@ -782,7 +814,9 @@
     const caption = (i) => {
       if (i === 0) {
         const first = badges.filter((b) => b.rows.some((x) => x.step === 0)).map((b) => b.name);
-        return `The ${edgeName} tree${first.length ? `, with ${first.join(' and ')}` : ''}`;
+        if (!first.length) return t('The {relation} tree', { relation: edgeName });
+        const badgeList = first.reduce((all, name) => t('{a} and {b}', { a: all, b: name }));
+        return t('The {relation} tree, with {badges}', { relation: edgeName, badges: badgeList });
       }
       const s = steps[i - 1];
       const parts = [];
@@ -792,7 +826,7 @@
         const got = b.rows.filter((x) => x.step === s).map((x) => `${x.node} ${x.text}`);
         if (got.length) parts.push(`${b.name}: ${listed(got)}`);
       }
-      return `Step ${s}: ${parts.join(' · ')}`;
+      return t('Step {step}: {what}', { step: s, what: parts.join(' · ') });
     };
 
     function draw(ctx, w, h, i, p, th) {
@@ -885,11 +919,13 @@
     const of = (list, who) => new Set(list.filter((x) => x[0] === who).map((x) => x[1]));
     const frames = 1 + people.length;
     const caption = (i) => {
-      if (i === 0) return `Each ${layerName} a column: an arrow from what is needed to what needs it`;
+      if (i === 0) return t('Each {relation} a column: an arrow from what is needed to what needs it', { relation: layerName });
       const who = people[i - 1];
-      const d = of(done, who);
-      const o = of(open, who);
-      return `${who}: ${doneName} ${listed([...d]) || 'nothing'} · ${openName} ${listed([...o]) || 'nothing'}`;
+      const vars = { who, done: doneName, doneItems: listed([...of(done, who)]), open: openName, openItems: listed([...of(open, who)]) };
+      if (!vars.doneItems && !vars.openItems) return t('{who}: {done} nothing · {open} nothing', vars);
+      if (!vars.doneItems) return t('{who}: {done} nothing · {open} {openItems}', vars);
+      if (!vars.openItems) return t('{who}: {done} {doneItems} · {open} nothing', vars);
+      return `${who}: ${doneName} ${vars.doneItems} · ${openName} ${vars.openItems}`;
     };
 
     function draw(ctx, w, h, i, p, th) {
@@ -940,11 +976,13 @@
     const at = layoutGraph(nodes, edges);
     const frames = 1 + leaders.length;
     const caption = (i) => {
-      if (i === 0) return `The graph: ${nodes.length} nodes, ${edges.length} ${edgeName} arcs`;
+      if (i === 0) return t('The graph: {nodes} nodes, {arcs} {relation} arcs', { nodes: nodes.length, arcs: edges.length, relation: edgeName });
       const g = leaders[i - 1];
       const m = members(g);
-      const text = m.length === 1 ? `${m[0]} stands alone` : `${listed(m)} reach each other`;
-      return `Group ${i} of ${leaders.length}: ${text}${i === leaders.length ? ` · ${leaders.length} groups in all` : ''}`;
+      const text = m.length === 1
+        ? t('Group {i} of {n}: {node} stands alone', { i, n: leaders.length, node: m[0] })
+        : t('Group {i} of {n}: {nodes} reach each other', { i, n: leaders.length, nodes: listed(m) });
+      return `${text}${i === leaders.length ? ` · ${t('{n} groups in all', { n: leaders.length })}` : ''}`;
     };
 
     function draw(ctx, w, h, i, p, th) {
@@ -996,11 +1034,11 @@
     const nodes = [...new Set([...edges.flat(), ...[...byNum.values()].flatMap((s) => [...s])])];
     const at = layoutGraph(nodes, lines);
     const frames = [...nums.map((n) => ({ n })), ...best.map((n) => ({ n, best: true }))];
-    const describe = (n) => `${[...byNum.get(n)].sort(byName).join(', ')}${cost.has(n) ? ` — cost ${num(cost.get(n))}` : ''}`;
+    const describe = (n) => `${[...byNum.get(n)].sort(byName).join(', ')}${cost.has(n) ? ` — ${t('cost {cost}', { cost: num(cost.get(n)) })}` : ''}`;
     const caption = (i) => {
-      if (!frames.length) return 'No sets were found';
+      if (!frames.length) return t('No sets were found');
       const f = frames[i];
-      return f.best ? `The cheapest: ${describe(f.n)}` : `Set ${i + 1} of ${nums.length}: ${describe(f.n)}`;
+      return f.best ? t('The cheapest: {set}', { set: describe(f.n) }) : t('Set {i} of {n}: {set}', { i: i + 1, n: nums.length, set: describe(f.n) });
     };
 
     function draw(ctx, w, h, i, p, th) {
@@ -1055,19 +1093,21 @@
     }
     const splits = [...costs.keys()].sort((a, b) => a - b);
     const teamOf = new Map(splits.map((s) => [s, new Map()]));
-    for (const [s, x, t] of member) teamOf.get(s)?.set(String(x), String(t));
+    for (const [s, x, team] of member) teamOf.get(s)?.set(String(x), String(team));
     const best = (rels.find((x) => x.name === bestName)?.rows ?? []).map((r) => r[0]).filter((s) => teamOf.has(s));
     const people = [...new Set(member.map((r) => String(r[1])))].sort(byName);
     const teamsAll = [...new Set(member.map((r) => String(r[2])))].sort(byName);
     const STYLES = [{ colour: GREEN, width: 2.5 }, { colour: RED, width: 2, dash: [6, 5] }, { colour: '#f76b15', width: 2, dash: [2, 5] }];
     const pairs = pairNames.map((name, k) => ({ name, ...STYLES[k % STYLES.length], rows: (rels.find((x) => x.name === name)?.rows ?? []).map((r) => [String(r[0]), String(r[1])]) }));
     const frames = [...splits.map((s) => ({ s })), ...best.map((s) => ({ s, best: true }))];
-    const costText = (s) => costs.get(s).sort((a, b) => (b.length > 1 ? b[0] - a[0] : 0)).map((c) => (c.length > 1 ? `${num(c[1])} at level ${c[0]}` : num(c[0]))).join(', ');
-    const split = (s) => teamsAll.map((t) => `${t}: ${people.filter((x) => teamOf.get(s).get(x) === t).join(', ') || '—'}`).join(' · ');
+    const costText = (s) => costs.get(s).sort((a, b) => (b.length > 1 ? b[0] - a[0] : 0)).map((c) => (c.length > 1 ? t('{weight} at level {level}', { weight: num(c[1]), level: c[0] }) : num(c[0]))).join(', ');
+    const split = (s) => teamsAll.map((team) => `${team}: ${people.filter((x) => teamOf.get(s).get(x) === team).join(', ') || '—'}`).join(' · ');
     const caption = (i) => {
-      if (!frames.length) return 'No splits were found';
+      if (!frames.length) return t('No splits were found');
       const f = frames[i];
-      return `${f.best ? 'The best' : `Split ${i + 1} of ${splits.length}`}: ${split(f.s)} — cost ${costText(f.s)}`;
+      return f.best
+        ? t('The best: {split} — cost {cost}', { split: split(f.s), cost: costText(f.s) })
+        : t('Split {i} of {n}: {split} — cost {cost}', { i: i + 1, n: splits.length, split: split(f.s), cost: costText(f.s) });
     };
 
     function draw(ctx, w, h, i, p, th) {
@@ -1075,13 +1115,13 @@
       if (!f) return;
       const cols = teamsAll.length;
       const R = Math.min((w / cols) * 0.24, h * 0.26);
-      const centre = (t) => [(w / cols) * (teamsAll.indexOf(t) + 0.5), h * 0.47];
+      const centre = (team) => [(w / cols) * (teamsAll.indexOf(team) + 0.5), h * 0.47];
       const pr = Math.max(14, Math.min(40, R * 0.3));
       const spot = (m, x) => {
-        const t = m.get(x);
-        const mates = people.filter((y) => m.get(y) === t);
+        const team = m.get(x);
+        const mates = people.filter((y) => m.get(y) === team);
         const a = -Math.PI / 2 + (2 * Math.PI * mates.indexOf(x)) / Math.max(3, mates.length);
-        const [cx, cy] = centre(t);
+        const [cx, cy] = centre(team);
         return [cx + Math.cos(a) * R * 1.45, cy + Math.sin(a) * R * 1.45];
       };
       const now = teamOf.get(f.s);
@@ -1093,13 +1133,13 @@
         const b = spot(next, x);
         return [x, [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q]];
       }));
-      for (const t of teamsAll) {
-        const [cx, cy] = centre(t);
+      for (const team of teamsAll) {
+        const [cx, cy] = centre(team);
         ctx.beginPath();
         ctx.arc(cx, cy, R, 0, 2 * Math.PI);
         ctx.fillStyle = f.best ? '#30a46c33' : th.line;
         ctx.fill();
-        haloText(ctx, t, cx, cy, Math.max(12, Math.round(R * 0.25)), th, '600', th.muted);
+        haloText(ctx, team, cx, cy, Math.max(12, Math.round(R * 0.25)), th, '600', th.muted);
       }
       const shown = q > 0.5 ? next : now;
       // each relation's line a little apart, so that a pair in two of them shows both
@@ -1144,7 +1184,7 @@
     const rel = need(rels, relName);
     const li = rel.columns.indexOf(labelCol);
     const vi = rel.columns.indexOf(valueCol);
-    if (li < 0 || vi < 0) throw new Error(`'${relName}' has no column '${li < 0 ? labelCol : valueCol}'`);
+    if (li < 0 || vi < 0) throw new Error(t("'{relation}' has no column '{column}'", { relation: relName, column: li < 0 ? labelCol : valueCol }));
     const rows = rel.rows;
     const marks = markNames.map((name, k) => {
       const m = need(rels, name);
@@ -1154,9 +1194,10 @@
     }).sort((a, b) => a.step - b.step);
     const frames = 1 + marks.length;
     const caption = (i) => {
-      if (i === 0) return `${relName}: ${valueCol} of each ${labelCol}`;
+      if (i === 0) return t('{relation}: {value} of each {label}', { relation: relName, value: valueCol, label: labelCol });
       const m = marks[i - 1];
-      return `${m.name}: ${listed([...m.hits].map((k) => String(rows[k][li]))) || 'none'}`;
+      const hits = listed([...m.hits].map((k) => String(rows[k][li])));
+      return hits ? `${m.name}: ${hits}` : t('{relation}: none', { relation: m.name });
     };
 
     function draw(ctx, w, h, i, p, th) {
@@ -1233,15 +1274,17 @@
       return film(result, {
         state: (facts) => chosenOf(facts.filter((f) => f.pred === chosenName).map((f) => f.row)),
         draw: drawArcs,
-        describe: (f) => (f.pred === chosenName ? `take the arc ${f.row[0]} → ${f.row[1]}` : null),
+        describe: (f) => (f.pred === chosenName ? t('take the arc {from} → {to}', { from: f.row[0], to: f.row[1] }) : null),
       });
     }
 
     const models = result.search ? result.models.map((_, i) => relationsOf(result, i)) : [first];
     const chosen = models.map((rels) => chosenOf(need(rels, chosenName).rows));
-    const caption = (i) => (chosen.length
-      ? `${result.search ? `Model ${i + 1} of ${chosen.length}` : 'The model'}: ${[...chosen[i]].map((k) => k.replace('>', ' → ')).join(', ')}${costNote(modelCost(result, i))}`
-      : 'No model was found');
+    const caption = (i) => {
+      if (!chosen.length) return t('No model was found');
+      const vars = { i: i + 1, n: chosen.length, pairs: [...chosen[i]].map((k) => k.replace('>', ' → ')).join(', ') };
+      return `${result.search ? t('Model {i} of {n}: {pairs}', vars) : t('The model: {pairs}', vars)}${costNote(modelCost(result, i))}`;
+    };
     return {
       frames: Math.max(1, chosen.length),
       caption,
@@ -1260,7 +1303,7 @@
   //         describe(fact) -> a caption, or null for a fact of another relation }
   function film(result, kind) {
     const trace = result.trace;
-    if (!trace || !trace.events.length) throw new Error('the search left no trace: run the program in a search mode');
+    if (!trace || !trace.events.length) throw new Error(t('the search left no trace: run the program in a search mode'));
     const nodes = [{ parent: -1, depth: 0, fact: null, kids: [], end: null }];
     const path = [0];
     const frames = [{ node: 0, event: null }];
@@ -1331,21 +1374,30 @@
       const e = f.event;
       if (e?.op !== 'model' || !e.new || !e.cost?.length) return;
       const c = cheapest ? compareCost(e.cost, cheapest) : -1;
-      verdict.set(i, `${costNote(e.cost)}${c < 0 ? ' · the cheapest so far' : c === 0 ? ' · as cheap as the cheapest' : ' · costlier than the cheapest: dropped'}`);
+      const said = c < 0 ? t('the cheapest so far') : c === 0 ? t('as cheap as the cheapest') : t('costlier than the cheapest: dropped');
+      verdict.set(i, `${costNote(e.cost)} · ${said}`);
       if (c < 0) cheapest = e.cost;
     });
-    const ruleLabel = (k) => result.rules?.[k]?.label ?? `rule ${k + 1}`;
+    const ruleLabel = (k) => result.rules?.[k]?.label ?? t('rule {n}', { n: k + 1 });
+    const done = ({ models: m, dead: d }) => {
+      const vars = { models: m, dead: d };
+      if (m === 1) return d === 1 ? t('search done: {models} model, {dead} dead end', vars) : t('search done: {models} model, {dead} dead ends', vars);
+      return d === 1 ? t('search done: {models} models, {dead} dead end', vars) : t('search done: {models} models, {dead} dead ends', vars);
+    };
 
     const caption = (i) => {
       const e = frames[i].event;
       const last = i === frames.length - 1;
       let text;
-      if (!e) text = 'The search starts: nothing is chosen yet';
-      else if (e.op === 'fire') text = `Try: ${factText(nodes[frames[i].node].fact)}${nodes[frames[i].node].joins ? ' — every way on was explored before' : ''}`;
-      else if (e.op === 'model') text = e.new ? `Model ${e.index + 1} found${verdict.get(i) ?? ''}` : `Model ${e.index + 1} again, by another order`;
-      else if (e.op === 'restriction') text = `Dead end: ${e.message} — back up`;
-      else text = `Dead end: ${ruleLabel(e.rule)} relied on a ~[..] that no longer holds — back up`;
-      if (last) text += trace.truncated ? ' · the film stops here; the search went on' : ` · search done: ${tally[i].models} model${tally[i].models === 1 ? '' : 's'}, ${tally[i].dead} dead end${tally[i].dead === 1 ? '' : 's'}`;
+      if (!e) text = t('The search starts: nothing is chosen yet');
+      else if (e.op === 'fire') {
+        const n = nodes[frames[i].node];
+        text = n.joins ? t('Try: {fact} — every way on was explored before', { fact: factText(n.fact) }) : t('Try: {fact}', { fact: factText(n.fact) });
+      } else if (e.op === 'model') {
+        text = e.new ? `${t('Model {k} found', { k: e.index + 1 })}${verdict.get(i) ?? ''}` : t('Model {k} again, by another order', { k: e.index + 1 });
+      } else if (e.op === 'restriction') text = t('Dead end: {reason} — back up', { reason: e.message });
+      else text = t('Dead end: {rule} relied on a ~[..] that no longer holds — back up', { rule: ruleLabel(e.rule) });
+      if (last) text += ` · ${trace.truncated ? t('the film stops here; the search went on') : done(tally[i])}`;
       return text;
     };
 
@@ -1401,9 +1453,9 @@
       ctx.font = '600 13px system-ui, sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      const t = tally[i];
-      const parts = [[`models ${t.models}`, GOOD], [`dead ends ${t.dead}`, BAD]];
-      if (t.joins) parts.push([`explored before ${t.joins}`, th.muted]);
+      const so = tally[i];
+      const parts = [[t('models {n}', { n: so.models }), GOOD], [t('dead ends {n}', { n: so.dead }), BAD]];
+      if (so.joins) parts.push([t('explored before {n}', { n: so.joins }), th.muted]);
       let x = pad;
       for (const [text, colour] of parts) {
         ctx.beginPath();
@@ -1506,10 +1558,10 @@
       these.forEach((v, k) => angle.set(v, r === rings[0] ? 0 : (2 * Math.PI * (k + 0.5)) / these.length + (r % 2) * 0.35));
     });
     const caption = (i) => {
-      if (i === 0) return `Start: ${centre ?? '?'} at distance ${rings[0] ?? 0}`;
+      if (i === 0) return t('Start: {node} at distance {d}', { node: centre ?? '?', d: rings[0] ?? 0 });
       const r = rings[i];
-      if (r === undefined) return `Never reached: ${outside.join(', ') || 'nobody'}`;
-      return `Step ${i}: distance ${r} — ${nodes.filter((v) => d.get(v) === r).join(', ')}`;
+      if (r === undefined) return outside.length ? t('Never reached: {nodes}', { nodes: outside.join(', ') }) : t('Never reached: nobody');
+      return t('Step {step}: distance {d} — {nodes}', { step: i, d: r, nodes: nodes.filter((v) => d.get(v) === r).join(', ') });
     };
     const frames = rings.length + (outside.length ? 1 : 0);
 
@@ -1579,7 +1631,7 @@
     const pathRel = need(rels, pathName);
     const nodes = [...new Set(arcs.flatMap((e) => [e.a, e.b]))];
     const start = startArg ?? nodes[0];
-    if (!nodes.includes(start)) throw new Error(`'${start}' is not a node of ${arcName}`);
+    if (!nodes.includes(start)) throw new Error(t("'{node}' is not a node of {relation}", { node: start, relation: arcName }));
     const byNum = new Map();
     const found = [];
     pathRel.rows.forEach((r, k) => {
@@ -1606,13 +1658,14 @@
 
     const caption = (i) => {
       const k = known(i);
-      if (k.final) return `The shortest paths from ${start}: ${[...k.best.values()].filter((p) => p.end !== start).map((p) => `${p.end} ${p.len}`).join(', ')}`;
-      if (i === 0) return `Start at ${start}: distance 0`;
+      if (k.final) return t('The shortest paths from {start}: {paths}', { start, paths: [...k.best.values()].filter((p) => p.end !== start).map((p) => `${p.end} ${p.len}`).join(', ') });
+      if (i === 0) return t('Start at {start}: distance 0', { start });
       const words = k.fresh.map((p) => {
         const before = found.filter((q) => q.end === p.end && q.step < p.step).sort((x, y) => x.len - y.len)[0];
-        return `${p.end} at ${p.len} via ${via(p)}${before ? ` (was ${before.len})` : ''}`;
+        const vars = { node: p.end, len: p.len, via: via(p) };
+        return before ? t('{node} at {len} via {via} (was {was})', { ...vars, was: before.len }) : t('{node} at {len} via {via}', vars);
       });
-      return `Step ${i}: ${words.join(' · ')}`;
+      return t('Step {step}: {what}', { step: i, what: words.join(' · ') });
     };
 
     function draw(ctx, w, h, i, p, th) {
@@ -1662,15 +1715,19 @@
     const arcsOf = (tree) => new Set(arcs.filter((r) => r[0] === tree).map((r) => `${r[1]}>${r[2]}`));
     const frames = costs.length + (best !== undefined ? 1 : 0);
     const bestTrees = costs.filter((x) => x.cost === best);
-    const caption = (i) => (i < costs.length
-      ? `Candidate ${i + 1} of ${costs.length}: costs ${costs[i].cost}${costs[i].cost === best ? ' — the least' : ''}`
-      : `The minimum spanning tree${bestTrees.length > 1 ? 's' : ''}: cost ${best}`);
+    const caption = (i) => {
+      if (i < costs.length) {
+        const vars = { i: i + 1, n: costs.length, cost: costs[i].cost };
+        return costs[i].cost === best ? t('Candidate {i} of {n}: costs {cost} — the least', vars) : t('Candidate {i} of {n}: costs {cost}', vars);
+      }
+      return bestTrees.length > 1 ? t('The minimum spanning trees: cost {cost}', { cost: best }) : t('The minimum spanning tree: cost {cost}', { cost: best });
+    };
 
     function draw(ctx, w, h, i, p, th) {
       const xy = placer(at, w, h, Math.min(w, h) * 0.13);
       const r = Math.max(18, Math.min(30, Math.min(w, h) / (nodes.length * 2.2)));
       const showing = i < costs.length ? [costs[i].tree] : bestTrees.map((x) => x.tree);
-      const chosen = new Set(showing.flatMap((t) => [...arcsOf(t)]));
+      const chosen = new Set(showing.flatMap((x) => [...arcsOf(x)]));
       const final = i >= costs.length;
       for (const e of edges) {
         const on = chosen.has(`${e.a}>${e.b}`);
@@ -1715,8 +1772,8 @@
    */
   function build(spec, result, opts = {}) {
     const make = KINDS[spec.kind];
-    if (!make) return { error: `there is no picture '${spec.kind}' (there are: ${Object.keys(KINDS).join(', ')})` };
-    if (!result || !result.ran) return { error: 'run the program to see its picture' };
+    if (!make) return { error: t("there is no picture '{kind}' (there are: {kinds})", { kind: spec.kind, kinds: Object.keys(KINDS).join(', ') }) };
+    if (!result || !result.ran) return { error: t('run the program to see its picture') };
     try {
       return make(result, spec.args, opts);
     } catch (e) {
@@ -1725,10 +1782,10 @@
   }
 
   /** Draws the picture at time t (frame floor(t), animating towards the next) with its caption. */
-  function render(ctx, w, h, pic, t, th, opts = {}) {
-    const i = Math.min(Math.floor(t), pic.frames - 1);
+  function render(ctx, w, h, pic, time, th, opts = {}) {
+    const i = Math.min(Math.floor(time), pic.frames - 1);
     // a frame holds still for the first part of its time, then animates
-    const p = i < pic.frames - 1 ? Math.max(0, Math.min(1, (t - i - HOLD) / (1 - HOLD))) : 0;
+    const p = i < pic.frames - 1 ? Math.max(0, Math.min(1, (time - i - HOLD) / (1 - HOLD))) : 0;
     ctx.fillStyle = th.panel;
     ctx.fillRect(0, 0, w, h);
     // the caption: a line under the picture, sized to the picture but readable
@@ -1740,7 +1797,7 @@
       pic.draw(ctx, w, h - capH, i, p, th);
       caption = pic.caption(p > 0.5 ? i + 1 : i);
     } catch (e) {
-      caption = `The picture cannot be drawn: ${e.message}`;
+      caption = t('The picture cannot be drawn: {reason}', { reason: e.message });
     }
     ctx.restore();
     ctx.fillStyle = th.fg;
@@ -1761,7 +1818,7 @@
   function record(pic, th, frameMs, onProgress) {
     const types = ['video/webm;codecs=vp9', 'video/webm', 'video/mp4'];
     const type = types.find((x) => window.MediaRecorder && MediaRecorder.isTypeSupported(x));
-    if (!type) return Promise.reject(new Error('this browser cannot record video'));
+    if (!type) return Promise.reject(new Error(t('this browser cannot record video')));
     const canvas = document.createElement('canvas');
     canvas.width = 1280;
     canvas.height = 720;

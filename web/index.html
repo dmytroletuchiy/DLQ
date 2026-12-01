@@ -11,59 +11,61 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="ide.css">
+<script src="i18n.js"></script>
 </head>
 <body>
 <header class="bar">
   <a class="brand" href="https://dlq-lang.org/" title="dlq-lang.org"><img src="favicon.svg" alt="" width="22" height="22">DLQ</a>
-  <span class="sub">Quantified Datalog</span>
+  <span class="sub" data-t>Quantified Datalog</span>
   <select id="examples" aria-label="Example program" title="Load an example program"></select>
   <select id="mode" aria-label="Evaluation mode" title="Compute: step-wise evaluation, one model. Search: model search over every derivation order. Stable: model search keeping only outcomes where each ~{..} still holds at the end.">
-    <option value="0">Compute</option>
-    <option value="2">Search</option>
-    <option value="3">Search (stable)</option>
+    <option value="0" data-t>Compute</option>
+    <option value="2" data-t>Search</option>
+    <option value="3" data-t>Search (stable)</option>
   </select>
-  <label class="limit">max steps <input id="maxSteps" type="number" min="1" value="10000"></label>
+  <label class="limit"><span data-t>max steps</span> <input id="maxSteps" type="number" min="1" value="10000"></label>
   <span class="run-wrap">
-    <button id="run" type="button" title="Run (Ctrl+Enter)">Run</button>
-    <button id="stepRun" type="button" class="ghost" title="Debug: run the program step by step, as the evaluation goes - F10 the next step, F8 on to the next breakpoint (click a rule's line number to set one), Esc ends">Debug</button>
+    <button id="run" type="button" title="Run (Ctrl+Enter)" data-t>Run</button>
+    <button id="stepRun" type="button" class="ghost" title="Debug: run the program step by step, as the evaluation goes - F10 the next step, F8 on to the next breakpoint (click a rule's line number to set one), Esc ends" data-t>Debug</button>
   </span>
   <span class="data">
-    <button id="dataBtn" type="button" class="ghost" title="Load facts for ext predicates: CSV files named after the predicate, or a SQLite database">Load data&hellip;</button>
+    <button id="dataBtn" type="button" class="ghost" title="Load facts for ext predicates: CSV files named after the predicate, or a SQLite database" data-t>Load data…</button>
     <input id="dataFile" type="file" multiple accept=".csv,.tsv,.txt,.db,.sqlite,.sqlite3,.db3" hidden>
     <span id="dataList" class="data-list"></span>
   </span>
   <span class="menu-wrap">
-    <button id="exportBtn" type="button" class="ghost" aria-haspopup="true" aria-expanded="false">Export &#9662;</button>
+    <button id="exportBtn" type="button" class="ghost" aria-haspopup="true" aria-expanded="false"><span data-t>Export</span> &#9662;</button>
     <div class="menu" id="exportMenu" role="menu" hidden>
-      <button type="button" role="menuitem" data-export="sql">SQL script &mdash; derived relations</button>
-      <button type="button" role="menuitem" data-export="csv">CSV &mdash; the table shown</button>
-      <button type="button" role="menuitem" data-export="zip">CSV &mdash; all tables (.zip)</button>
+      <button type="button" role="menuitem" data-export="sql" data-t>SQL script — derived relations</button>
+      <button type="button" role="menuitem" data-export="csv" data-t>CSV — the table shown</button>
+      <button type="button" role="menuitem" data-export="zip" data-t>CSV — all tables (.zip)</button>
     </div>
   </span>
   <span class="menu-wrap help-wrap">
     <button id="helpBtn" type="button" class="ghost help-btn" aria-haspopup="true" aria-expanded="false" title="Help: the keys, and the guide to the IDE">?</button>
     <div class="menu help" id="helpMenu" hidden>
       <table class="help-keys">
-        <tr><td><kbd>Ctrl</kbd>+<kbd>Enter</kbd></td><td>Run</td></tr>
-        <tr><td><kbd>Ctrl</kbd>+<kbd>Space</kbd></td><td>Suggestions</td></tr>
-        <tr><td><kbd>F10</kbd> · <kbd>Shift</kbd>+<kbd>F10</kbd></td><td>Debug: next step · step back</td></tr>
-        <tr><td><kbd>F8</kbd></td><td>Debug: on to the next breakpoint</td></tr>
-        <tr><td><kbd>F9</kbd></td><td>Breakpoint on the rule at the cursor</td></tr>
-        <tr><td><kbd>Esc</kbd></td><td>End debugging; clear a highlight</td></tr>
-        <tr><td><kbd>Space</kbd></td><td>Play or pause the picture</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Enter</kbd></td><td data-t>Run</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Space</kbd></td><td data-t>Suggestions</td></tr>
+        <tr><td><kbd>F10</kbd> · <kbd>Shift</kbd>+<kbd>F10</kbd></td><td data-t>Debug: next step · step back</td></tr>
+        <tr><td><kbd>F8</kbd></td><td data-t>Debug: on to the next breakpoint</td></tr>
+        <tr><td><kbd>F9</kbd></td><td data-t>Breakpoint on the rule at the cursor</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td data-t>End debugging; clear a highlight</td></tr>
+        <tr><td><kbd>Space</kbd></td><td data-t>Play or pause the picture</td></tr>
       </table>
-      <p>Click a rule's line number to set a breakpoint; click a graph node to go to it in the program; click a row to see how it was derived.</p>
-      <a class="help-guide" href="../guide/" target="_blank" rel="noopener">The guide to the IDE &rarr;</a>
+      <p data-t>Click a rule's line number to set a breakpoint; click a graph node to go to it in the program; click a row to see how it was derived.</p>
+      <label class="help-lang"><span data-t>Language</span> <select id="langSel" aria-label="Language"></select></label>
+      <a class="help-guide" href="../guide/" target="_blank" rel="noopener"><span data-t>The guide to the IDE</span> &rarr;</a>
     </div>
   </span>
-  <span id="status" class="status">loading engine...</span>
+  <span id="status" class="status" data-t>loading engine...</span>
   <a class="gh" href="https://github.com/dmytroletuchiy/DLQ" title="The source code on GitHub" aria-label="The source code on GitHub"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg></a>
 </header>
 <main class="split" id="split">
   <section class="pane editor-pane" aria-label="Program and data">
     <nav class="views" id="leftViews" aria-label="Left pane">
-      <button type="button" data-left="program" class="active">Program</button>
-      <button type="button" data-left="data">Data</button>
+      <button type="button" data-left="program" class="active" data-t>Program</button>
+      <button type="button" data-left="data" data-t>Data</button>
     </nav>
     <div class="view" id="programView">
       <div class="editor">
@@ -78,11 +80,11 @@
         <div class="debug-bar">
           <button type="button" id="dbgFirst" class="ghost" title="Back to step 0: the given facts" aria-label="Step 0">&#9198;</button>
           <button type="button" id="dbgBack" class="ghost" title="The previous step" aria-label="The previous step">&#9664;</button>
-          <button type="button" id="dbgNext" class="ghost" title="The next step (F10)">&#9654; Step</button>
-          <button type="button" id="dbgPlay" class="ghost" title="Play the steps one after another; a breakpoint pauses">&#9205; Play</button>
-          <button type="button" id="dbgCont" class="ghost" title="On to the next step a breakpoint's rule derives in (F8); click a rule's line number to set one">&#9197; Continue</button>
+          <button type="button" id="dbgNext" class="ghost" title="The next step (F10)">&#9654; <span data-t>Step</span></button>
+          <button type="button" id="dbgPlay" class="ghost" title="Play the steps one after another; a breakpoint pauses">&#9205; <span data-t>Play</span></button>
+          <button type="button" id="dbgCont" class="ghost" title="On to the next step a breakpoint's rule derives in (F8); click a rule's line number to set one">&#9197; <span data-t>Continue</span></button>
           <input type="range" id="dbgSlider" min="0" max="1" step="1" value="0" aria-label="Step">
-          <label class="dbg-follow" title="The table follows the step: it opens the relation the step adds facts to. Clicking a tab keeps the table on it; tick this to follow again."><input type="checkbox" id="dbgFollow" checked> Follow</label>
+          <label class="dbg-follow" title="The table follows the step: it opens the relation the step adds facts to. Clicking a tab keeps the table on it; tick this to follow again."><input type="checkbox" id="dbgFollow" checked> <span data-t>Follow</span></label>
           <button type="button" id="dbgStop" class="ghost" title="End step by step (Esc)" aria-label="End step by step">&#10005;</button>
         </div>
         <div class="dbg-info" id="dbgInfo"></div>
@@ -91,18 +93,18 @@
       <ul class="diags" id="diags" hidden></ul>
     </div>
     <div class="view" id="dataView" hidden>
-      <div class="data-hint">The facts of each <code>ext</code> predicate. Edit a cell and press Enter; rows you change are
+      <div class="data-hint" data-t>The facts of each <code>ext</code> predicate. Edit a cell and press Enter; rows you change are
         written into the program's <code>facts</code> section. Rows loaded from files are shown greyed.</div>
       <div class="data-wrap" id="dataWrap"></div>
     </div>
   </section>
   <div class="divider" id="divider" role="separator" aria-orientation="vertical" aria-label="Resize the panes" tabindex="0"></div>
   <section class="pane result-pane" aria-label="Result">
-    <div class="summary" id="summary">Run the program to see its model.</div>
+    <div class="summary" id="summary" data-t>Run the program to see its model.</div>
     <nav class="views" id="views" aria-label="View">
-      <button type="button" data-view="model" class="active">Model</button>
-      <button type="button" data-view="graph">Graph</button>
-      <button type="button" data-view="picture" id="pictureTab" hidden>Picture</button>
+      <button type="button" data-view="model" class="active" data-t>Model</button>
+      <button type="button" data-view="graph" data-t>Graph</button>
+      <button type="button" data-view="picture" id="pictureTab" hidden data-t>Picture</button>
     </nav>
     <div class="view" id="modelView">
       <nav class="models" id="models" hidden></nav>
@@ -110,7 +112,7 @@
       <nav class="tabs" id="tabs"></nav>
       <div class="table-bar" id="tableBar" hidden>
         <span class="table-title" id="tableTitle"></span>
-        <button type="button" class="ghost small" id="copyTable" title="Copy the table (tab separated, pastes into a spreadsheet)">Copy</button>
+        <button type="button" class="ghost small" id="copyTable" title="Copy the table (tab separated, pastes into a spreadsheet)" data-t>Copy</button>
         <button type="button" class="ghost small" id="csvTable" title="Download the table as CSV">CSV</button>
       </div>
       <div class="table-wrap" id="table"></div>
@@ -126,16 +128,16 @@
     </div>
     <div class="view" id="pictureView" hidden>
       <div class="graph-bar picture-bar">
-        <button type="button" id="picPlay" class="ghost play" title="Play the animation (Space)">&#9654; Play</button>
+        <button type="button" id="picPlay" class="ghost play" title="Play the animation (Space)">&#9654; <span data-t>Play</span></button>
         <button type="button" id="picPrev" class="ghost" title="The previous frame" aria-label="The previous frame">&#9664;</button>
         <button type="button" id="picNext" class="ghost" title="The next frame" aria-label="The next frame">&#9654;</button>
         <input type="range" id="picSlider" min="0" max="1" value="0" step="any" aria-label="Frame">
         <span id="picCount" class="graph-note"></span>
         <select id="picShow" hidden title="Play the models, or the search that found them: its choices, dead ends and models">
-          <option value="models">The models</option>
-          <option value="film">How the search found them</option>
+          <option value="models" data-t>The models</option>
+          <option value="film" data-t>How the search found them</option>
         </select>
-        <button type="button" id="picVideo" class="ghost" title="Record the animation as a video file">Video</button>
+        <button type="button" id="picVideo" class="ghost" title="Record the animation as a video file" data-t>Video</button>
       </div>
       <div class="picture-wrap" id="pictureWrap"><canvas id="picCanvas"></canvas></div>
     </div>
