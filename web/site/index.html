@@ -202,8 +202,14 @@
           <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Fixpoint.lean#L127"><code>Program.derives_iff_entails</code></a><span class="tag proved">proved</span></td></tr>
         <tr><td>§2.2</td><td>The example: {p(a), q(a)} is the minimal model of p(a). q(X) :- p(X).</td>
           <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Fixpoint.lean#L162"><code>I₁_minimal</code></a><span class="tag proved">proved</span></td></tr>
-        <tr><td>§2.2</td><td>Stratified Datalog¬: the model built stratum by stratum</td>
-          <td><span class="tag planned">planned</span></td></tr>
+        <tr><td>§2.2</td><td>Stratified Datalog¬: M¬(S), built stratum by stratum, is a model</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Stratified.lean#L143"><code>Program.Mneg_model</code></a><span class="tag proved">proved</span></td></tr>
+        <tr><td>§2.2</td><td>A negation is decided once: the strata below a rule settle it for good</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Stratified.lean#L156"><code>Program.negation_settled</code></a><span class="tag proved">proved</span></td></tr>
+        <tr><td>§2.2</td><td>M¬(S) = M<sub>n</sub>; a program without negation is one stratum, and M¬(S) = M(S)</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Stratified.lean#L181"><code>Program.Mneg_eq_Mstrat</code></a><span class="tag proved">proved</span></td></tr>
+        <tr><td>§2.2</td><td>Strata also need the positive condition the dissertation takes from [16]: without it, no model</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Stratified.lean#L287"><code>rqp_not_model</code></a><span class="tag proved">proved</span></td></tr>
         <tr><td>§2.3.1</td><td>Proposition 2.1, Corollary 2.1: full attributives reduce to stratified Datalog¬</td>
           <td><span class="tag planned">planned</span></td></tr>
         <tr><td>§2.3.2</td><td>Proposition 2.2, Corollary 2.2: with partial attributives the steps converge to the model</td>
