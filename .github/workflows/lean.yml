@@ -24,9 +24,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Lean itself; the Mathlib cache and the build are the steps below.
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: lean
+          use-mathlib-cache: false
+          build: false
+          test: false
+          lint: false
+
+      # Mathlib's prebuilt files. Its server sometimes answers a file with 502;
+      # the download is tried again rather than failing the check.
+      - name: The Mathlib cache
+        working-directory: lean
+        run: |
+          for attempt in 1 2 3; do
+            lake exe cache get && exit 0
+            echo "Mathlib cache download failed (attempt $attempt of 3); trying again"
+            sleep 30
+          done
+          exit 1
+
+      - name: The proofs
+        working-directory: lean
+        run: lake build
 
       - name: The exercises compile
         working-directory: lean
