@@ -28,6 +28,15 @@ goal at that point.
 | 7 | §2.4.1–2.4.2 types, built-ins, function terms; Theorem 2.1; safety conditions 4–7 | `DLQ/Typed.lean`, `DLQ/FunctionTerms.lean` | done |
 | 8 | §2.4.3 the counter; §3.3.2 the minimality principle; Theorem 2.2; Statement 5; safety condition 8 | `DLQ/Counter.lean` | done |
 | 9 | New since 2004: model search finds exactly the stable models; restrictions; weak constraints keep the cheapest | `DLQ/New/ModelSearch.lean`, `DLQ/New/WeakConstraints.lean` | done |
+| 10 | A reference evaluator, proved to compute the stratified model and exactly the stable models; `dlqref`, the engine tested against it | `DLQ/Ref/Exec.lean`, `DLQ/Ref/Main.lean`, `tools/difftest.mjs` | done |
+
+## The reference evaluator
+
+`lake build dlqref` builds a program that reads a program as JSON and prints
+its model (`strat`) or all its stable models (`stable`); by
+`Ref.stratExec_spec` and `Ref.stableExec_spec` its answer is the one the
+definitions give. `node tools/difftest.mjs` runs random programs through it
+and through the engine and compares them.
 
 ## Exercises
 

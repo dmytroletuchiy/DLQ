@@ -1,0 +1,70 @@
+name: Differential test
+
+# The engine against the verified reference evaluator in Lean (lean/DLQ/Ref):
+# random programs through both, their models compared fact by fact. Each run
+# draws new programs (the seed is the run number); a mismatch prints its seed
+# and the program.
+on:
+  push:
+    branches: [main]
+    paths: ['crates/**', 'lean/**', 'tools/difftest.mjs', '.github/workflows/difftest.yml']
+  pull_request:
+    paths: ['crates/**', 'lean/**', 'tools/difftest.mjs', '.github/workflows/difftest.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: difftest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  difftest:
+    name: Engine against the Lean reference
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: difftest-cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: difftest-cargo-${{ runner.os }}-
+
+      - name: The engine
+        run: cargo build --release --locked -p dlq-cli
+
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: lean
+          use-mathlib-cache: false
+          build: false
+          test: false
+          lint: false
+
+      # Mathlib's server sometimes answers a file with 502: try again.
+      - name: The Mathlib cache
+        working-directory: lean
+        run: |
+          for attempt in 1 2 3; do
+            lake exe cache get && exit 0
+            echo "Mathlib cache download failed (attempt $attempt of 3); trying again"
+            sleep 30
+          done
+          exit 1
+
+      - name: The reference
+        working-directory: lean
+        run: lake build dlqref
+
+      - name: Random programs, stratified and stable
+        run: node tools/difftest.mjs --count 1000 --seed $(( ${{ github.run_number }} * 1000 ))

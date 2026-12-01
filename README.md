@@ -103,7 +103,7 @@ crates/dlq-wasm   C-ABI entry points compiled to WebAssembly for the IDE
 web/              the browser IDE (static; opens from disk)
 examples/         sample programs (also loaded into the IDE)
 lean/             the dissertation's semantics in Lean 4, with exercises
-tools/            build-web.mjs, build-site.mjs, wasm-smoke.mjs, make-icons.py, make-sqlite-fixture.py
+tools/            build-web.mjs, build-site.mjs, wasm-smoke.mjs, difftest.mjs, make-icons.py, make-sqlite-fixture.py
 .github/          the CI workflows (the engine and the site; the Lean proofs)
 ```
 
@@ -183,6 +183,26 @@ least cost (`--max-models` counts those); a computed model has its cost
 reported. Examples 19-21 use them; examples 16 and 17 reach the same answers
 the dissertation's way, by aggregates over alternatives the counter keeps
 apart.
+
+## Tested against the Lean reference
+
+`lean/DLQ/Ref` holds an evaluator written in Lean and proved to compute the
+semantics of [lean/](lean/): whatever it returns *is* the stratified model,
+or exactly the set of stable models. `tools/difftest.mjs` generates random
+programs — Datalog with `~[..]` negation, stratified and not — runs each
+through the engine (`dlq --json`, `--stable`) and through the reference
+(`lean/.lake/build/bin/dlqref`), and compares the models fact by fact:
+
+```
+cargo build --release -p dlq-cli
+(cd lean && lake build dlqref)
+node tools/difftest.mjs --count 1000 --seed 1
+```
+
+CI runs it on every change with new programs each time. It found two bugs in
+model search, both fixed: a rule without variables had its negation left
+unchecked at the end of a branch, and of two instances deriving the same fact
+only the first was tried, so a model reached only through the second was lost.
 
 ## Safety notes
 

@@ -258,8 +258,10 @@
           <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/New/WeakConstraints.lean#L40"><code>Cost.lt_iff</code></a><span class="tag proved">proved</span></td></tr>
         <tr><td>New</td><td>The search keeps exactly the stable models of least cost: the optimal answer sets</td>
           <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/New/WeakConstraints.lean#L171"><code>mem_keepCheapest_models</code></a><span class="tag proved">proved</span></td></tr>
-        <tr><td>Next</td><td>The engine tested against the Lean definitions</td>
-          <td><span class="tag planned">planned</span></td></tr>
+        <tr><td>Reference</td><td>An evaluator in Lean, proved to compute the stratified model and exactly the stable models</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/lean/DLQ/Ref/Exec.lean"><code>Ref.stratExec_spec</code></a>, <code>stableExec_spec</code><span class="tag proved">proved</span></td></tr>
+        <tr><td>Engine</td><td>Random programs through the engine and the reference, models compared fact by fact on every change; it found two bugs in model search, both fixed</td>
+          <td><a href="https://github.com/dmytroletuchiy/DLQ/blob/main/tools/difftest.mjs"><code>difftest.mjs</code></a><span class="tag proved">tested</span></td></tr>
       </tbody>
     </table>
     <p>What “checked” means, on the dissertation’s own example:</p>
@@ -278,8 +280,9 @@
       The <a href="https://github.com/dmytroletuchiy/DLQ/tree/main/lean">lean folder</a> says how to set up
       Lean; <a href="https://lean-lang.org/theorem_proving_in_lean4/">Theorem Proving in Lean 4</a> and the
       <a href="https://adam.math.hhu.de/#/g/leanprover-community/nng4">Natural Number Game</a> teach the language.</p>
-    <p class="note">The proofs check the language as the dissertation defines it. Testing the engine
-      against the Lean definitions is a later step.</p>
+    <p class="note">The proofs check the language as the definitions in Lean state it. The engine itself
+      is tested against them: a reference evaluator, proved correct in Lean, and the engine run the same
+      random programs, and their models are compared on every change.</p>
   </section>
 
   <section id="authors">
