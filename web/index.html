@@ -66,6 +66,7 @@
           <button type="button" id="dbgPlay" class="ghost" title="Play the steps one after another; a breakpoint pauses">&#9205; Play</button>
           <button type="button" id="dbgCont" class="ghost" title="On to the next step a breakpoint's rule derives in (F8); click a rule's line number to set one">&#9197; Continue</button>
           <input type="range" id="dbgSlider" min="0" max="1" step="1" value="0" aria-label="Step">
+          <label class="dbg-follow" title="The table follows the step: it opens the relation the step adds facts to. Clicking a tab keeps the table on it; tick this to follow again."><input type="checkbox" id="dbgFollow" checked> Follow</label>
           <button type="button" id="dbgStop" class="ghost" title="End step by step (Esc)" aria-label="End step by step">&#10005;</button>
         </div>
         <div class="dbg-info" id="dbgInfo"></div>

@@ -369,7 +369,8 @@
       key: rel.name,
       label: rel.name,
       count: shownRows(rel),
-      cls: `${rel.ext ? 'ext' : ''}${dbg && dbg.r === r && dbg.fresh.has(rel.name) ? ' fresh' : ''}`,
+      added: dbg && dbg.r === r ? dbg.added.get(rel.name) ?? 0 : 0,
+      cls: `${rel.ext ? 'ext' : ''}${dbg && dbg.r === r && dbg.added.has(rel.name) ? ' fresh' : ''}`,
       title: rel.ext ? 'input facts (ext)' : 'derived; click a row to see how it was derived',
       table: rel,
     });
@@ -396,9 +397,14 @@
         const b = document.createElement('button');
         b.type = 'button';
         b.className = `${it.cls} ${it.key === activeTab ? 'active' : ''}`;
-        b.innerHTML = `${esc(it.label)}<span class="count">${it.count}</span>`;
-        b.title = it.title;
+        b.innerHTML = `${esc(it.label)}<span class="count">${it.count}</span>${it.added ? `<span class="added">+${it.added}</span>` : ''}`;
+        b.title = it.added ? `${it.title}; ${it.added} new at this step` : it.title;
         b.addEventListener('click', () => {
+          // while stepping, a tab chosen by hand stays: the table stops following the step
+          if (dbg && dbg.r === r && dbg.follow && it.key !== activeTab) {
+            dbg.follow = false;
+            $('dbgFollow').checked = false;
+          }
           activeTab = it.key;
           writeStore(TAB_KEY, activeTab);
           showResult(r, ms);
@@ -563,7 +569,8 @@
     await runProgram();
     const r = lastResult;
     if (!r || !r.ran || r.search) return;
-    dbg = { r, k: 0, steps: debugSteps(r), fresh: new Set(), playing: false };
+    dbg = { r, k: 0, steps: debugSteps(r), fresh: new Set(), added: new Map(), playing: false, follow: true };
+    $('dbgFollow').checked = true;
     $('dbgSlider').max = String(r.steps);
     $('debug').hidden = false;
     if (leftView !== 'program') setLeftView('program');
@@ -589,6 +596,11 @@
     dbg.k = Math.max(0, Math.min(max, k));
     const st = dbg.steps[dbg.k];
     dbg.fresh = new Set(dbg.k > 0 ? st.facts.map((f) => f.rel) : []);
+    dbg.added = new Map();
+    if (dbg.k > 0) for (const f of st.facts) dbg.added.set(f.rel, (dbg.added.get(f.rel) ?? 0) + 1);
+    // follow the step: open the relation it adds to, unless the open one grows too
+    // (the facts come in rule order, so the first is the first rule's)
+    if (dbg.follow && st.facts.length && dbg.k > 0 && !dbg.added.has(activeTab)) activeTab = st.facts[0].rel;
     $('dbgSlider').value = String(dbg.k);
     const stratum = st.stratum !== null ? dbg.r.strata[st.stratum] : null;
     const where = stratum ? ` · stratum ${st.stratum + 1}: ${stratum.join(', ')}` : '';
@@ -686,6 +698,11 @@
   $('dbgCont').addEventListener('click', continueDebug);
   $('dbgStop').addEventListener('click', stopDebug);
   $('dbgSlider').addEventListener('input', (e) => { pauseDebug(); showStep(Number(e.target.value)); });
+  $('dbgFollow').addEventListener('change', (e) => {
+    if (!dbg) return;
+    dbg.follow = e.target.checked;
+    showStep(dbg.k);
+  });
   $('dbgFacts').addEventListener('click', (e) => {
     const li = e.target.closest('li[data-rel]');
     if (li && li.title) explain(li.dataset.rel, Number(li.dataset.i));
