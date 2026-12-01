@@ -104,8 +104,8 @@ pub struct Rendered {
     pub title: String,
     pub svg: String,
     pub dot: String,
-    /// (node id, line, column of its definition).
-    pub nodes: Vec<(String, Option<(usize, usize)>)>,
+    /// (node id, line and column where its definition starts and ends).
+    pub nodes: Vec<(String, Option<((usize, usize), (usize, usize))>)>,
 }
 
 pub fn render(g: &Graph, lines: Option<&LineIndex>) -> Rendered {
@@ -115,7 +115,7 @@ pub fn render(g: &Graph, lines: Option<&LineIndex>) -> Rendered {
         title: g.title.clone(),
         svg: layout::svg(g, &lay, lines, false),
         dot: dot(g),
-        nodes: g.nodes.iter().map(|n| (n.id.clone(), n.span.and_then(|s| lines.map(|l| l.line_col(s.start))))).collect(),
+        nodes: g.nodes.iter().map(|n| (n.id.clone(), n.span.and_then(|s| lines.map(|l| (l.line_col(s.start), l.line_col(s.end)))))).collect(),
     }
 }
 

@@ -150,7 +150,7 @@ fn graphs_come_with_a_run_when_asked() {
     assert_eq!(kinds, ["pdg", "goa", "gza", "vars:R1", "vars:R2", "vars:R3"]);
     let pdg = &o.graphs[0];
     assert!(pdg.svg.contains("path") && pdg.svg.contains(">21<"), "fact counts");
-    assert_eq!(pdg.nodes.iter().find(|(id, _)| id == "minpath").unwrap().1, Some((11, 5)), "definition line and column");
+    assert_eq!(pdg.nodes.iter().find(|(id, _)| id == "minpath").unwrap().1.map(|(start, end)| (start, end.0)), Some(((11, 5), 11)), "definition: where it starts, and the line it ends on");
     assert_eq!(o.rules.len(), 3);
     assert!(run(MINPATH, &Options::default()).graphs.is_empty());
 }

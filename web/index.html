@@ -23,7 +23,10 @@
     <option value="3">Search (stable)</option>
   </select>
   <label class="limit">max steps <input id="maxSteps" type="number" min="1" value="10000"></label>
-  <button id="run" type="button" title="Run (Ctrl+Enter)">Run</button>
+  <span class="run-wrap">
+    <button id="run" type="button" title="Run (Ctrl+Enter)">Run</button>
+    <button id="stepRun" type="button" class="ghost" title="Run step by step: F10 the next step, F8 on to the next breakpoint (click a rule's line number to set one), Esc ends">Step</button>
+  </span>
   <span class="data">
     <button id="dataBtn" type="button" class="ghost" title="Load facts for ext predicates: CSV files named after the predicate, or a SQLite database">Load data&hellip;</button>
     <input id="dataFile" type="file" multiple accept=".csv,.tsv,.txt,.db,.sqlite,.sqlite3,.db3" hidden>
@@ -50,9 +53,23 @@
       <div class="editor">
         <div class="gutter" id="gutter" aria-hidden="true"></div>
         <div class="code">
+          <div class="bands" aria-hidden="true"><div id="bands"></div></div>
           <pre class="hl" id="hl" aria-hidden="true"></pre>
           <textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="DLQ program"></textarea>
         </div>
+      </div>
+      <div class="debug" id="debug" hidden>
+        <div class="debug-bar">
+          <button type="button" id="dbgFirst" class="ghost" title="Back to step 0: the given facts" aria-label="Step 0">&#9198;</button>
+          <button type="button" id="dbgBack" class="ghost" title="The previous step" aria-label="The previous step">&#9664;</button>
+          <button type="button" id="dbgNext" class="ghost" title="The next step (F10)">&#9654; Step</button>
+          <button type="button" id="dbgPlay" class="ghost" title="Play the steps one after another; a breakpoint pauses">&#9205; Play</button>
+          <button type="button" id="dbgCont" class="ghost" title="On to the next step a breakpoint's rule derives in (F8); click a rule's line number to set one">&#9197; Continue</button>
+          <input type="range" id="dbgSlider" min="0" max="1" step="1" value="0" aria-label="Step">
+          <button type="button" id="dbgStop" class="ghost" title="End step by step (Esc)" aria-label="End step by step">&#10005;</button>
+        </div>
+        <div class="dbg-info" id="dbgInfo"></div>
+        <ul class="dbg-facts" id="dbgFacts"></ul>
       </div>
       <ul class="diags" id="diags" hidden></ul>
     </div>

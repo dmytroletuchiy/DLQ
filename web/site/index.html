@@ -121,7 +121,8 @@
           the models it finds are the answer sets (stable models) of answer set programming, as DLV finds them.</p></div>
     </div>
     <p>The IDE draws the program as graphs — predicate dependencies, relations and rules, argument and
-      variable dependencies — and explains how each fact was derived. It plays a result as a picture: the
+      variable dependencies — and explains how each fact was derived. It replays a run step by step, as a
+      debugger does: the rules each step fires, the facts it adds, breakpoints on rules. It plays a result as a picture: the
       rings of the Towers of Hanoi moving, a map coloured, shortest paths found step by step, or the model
       search itself, every choice, dead end and model in turn; and it records the picture as a video.</p>
   </section>
@@ -167,8 +168,8 @@
         choice, each state explored before, each dead end and each model. The IDE plays it beside the
         tree of the search.</li>
       <li><strong>The IDE.</strong> The program graphs of the dissertation's chapter 3 drawn for any
-        program; the derivation of each fact; pictures of the results, played as animations and recorded
-        as video.</li>
+        program; the derivation of each fact; a run replayed step by step, as in a debugger; pictures of
+        the results, played as animations and recorded as video.</li>
       <li><strong>Data files.</strong> Facts read from CSV files and SQLite databases; results written
         as an SQL script or as CSV.</li>
       <li><strong>Examples.</strong> Planning by step-wise evaluation (the Towers of Hanoi, the blocks

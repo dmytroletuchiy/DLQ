@@ -69,9 +69,10 @@ pub fn to_json(src: &str, o: &Outcome, sql: Option<&str>) -> String {
     for (i, r) in o.rules.iter().enumerate() {
         comma(&mut s, i);
         let (l, c) = lines.line_col(r.span.start);
+        let (el, ec) = lines.line_col(r.span.end);
         s.push_str("{\"label\":");
         string(&mut s, &r.label);
-        let _ = write!(s, ",\"line\":{l},\"col\":{c},\"text\":");
+        let _ = write!(s, ",\"line\":{l},\"col\":{c},\"endLine\":{el},\"endCol\":{ec},\"text\":");
         string(&mut s, &r.text);
         s.push('}');
     }
@@ -86,7 +87,7 @@ pub fn to_json(src: &str, o: &Outcome, sql: Option<&str>) -> String {
     s
 }
 
-/// A rendered graph: `{kind, title, svg, dot, nodes: [{id, line, col}]}`.
+/// A rendered graph: `{kind, title, svg, dot, nodes: [{id, line, col, endLine, endCol}]}`.
 pub fn graph(s: &mut String, g: &Rendered) {
     s.push_str("{\"kind\":");
     string(s, &g.kind);
@@ -102,8 +103,8 @@ pub fn graph(s: &mut String, g: &Rendered) {
         s.push_str("{\"id\":");
         string(s, id);
         match at {
-            Some((l, c)) => {
-                let _ = write!(s, ",\"line\":{l},\"col\":{c}}}");
+            Some(((l, c), (el, ec))) => {
+                let _ = write!(s, ",\"line\":{l},\"col\":{c},\"endLine\":{el},\"endCol\":{ec}}}");
             }
             None => s.push('}'),
         }

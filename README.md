@@ -79,8 +79,10 @@ as they were. Everything added since then is listed here, the newest first.
   search goes in: each choice, each state explored before, each dead end and
   each model; the IDE plays it beside the tree of the search.
 - **The IDE.** The program graphs of the dissertation's chapter 3 drawn for any
-  program; the derivation of each fact; pictures of the results, played as
-  animations and recorded as video.
+  program, a node leading to its line and to every mention of its predicate;
+  the derivation of each fact; a run replayed step by step, as in a debugger -
+  the rules that fire, the facts each step adds, breakpoints on rules; pictures
+  of the results, played as animations and recorded as video.
 - **Data files.** Facts read from CSV files and SQLite databases; results
   written as an SQL script or as CSV.
 - **Examples.** Planning by step-wise evaluation (the Towers of Hanoi, the

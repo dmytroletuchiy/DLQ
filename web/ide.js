@@ -137,9 +137,12 @@
       const b = Math.max(offsetOf(starts, text, d.endLine, d.endCol), a + 1);
       return [a, Math.min(b, text.length), d.severity];
     });
+    // what a graph node led to: its name in bold, its other mentions shaded
+    const shades = focus ? [...(focus.mark ? [[...focus.mark, 'fx']] : []), ...focus.mentions.map(([a, b]) => [a, b, 'mx'])] : [];
     const cuts = new Set([0, text.length]);
     toks.forEach(([a, b]) => { cuts.add(a); cuts.add(b); });
     marks.forEach(([a, b]) => { cuts.add(a); cuts.add(b); });
+    shades.forEach(([a, b]) => { cuts.add(Math.min(a, text.length)); cuts.add(Math.min(b, text.length)); });
     const points = [...cuts].sort((x, y) => x - y);
     let html = '';
     let ti = 0;
@@ -150,26 +153,77 @@
       const tok = ti < toks.length && toks[ti][0] <= a ? toks[ti][2] : '';
       let sev = '';
       for (const [ma, mb, s] of marks) if (ma <= a && a < mb && (RANK[s] || 0) > (RANK[sev] || 0)) sev = s;
-      const cls = [tok, sev && `sq-${sev}`].filter(Boolean).join(' ');
+      const shade = shades.find(([sa, sb]) => sa <= a && a < sb)?.[2] ?? '';
+      const cls = [tok, sev && `sq-${sev}`, shade].filter(Boolean).join(' ');
       const seg = esc(text.slice(a, b));
       html += cls ? `<span class="${cls}">${seg}</span>` : seg;
     }
     hl.innerHTML = html + '\n ';
     const marked = new Map();
     diags.forEach((d) => { if ((RANK[d.severity] || 0) > (RANK[marked.get(d.line)] || 0)) marked.set(d.line, d.severity); });
+    const bands = currentBands();
+    const arrows = new Map(bands.map((x) => [x.from, x.cls]));
     let g = '';
     for (let i = 1; i <= starts.length; i++) {
-      const s = marked.get(i);
-      g += s ? `<div class="g-${s}">${i}</div>` : `<div>${i}</div>`;
+      const cls = [marked.get(i) && `g-${marked.get(i)}`, breakpoints.has(i) && 'g-bp', arrows.has(i) && `g-at-${arrows.get(i)}`].filter(Boolean).join(' ');
+      g += `<div data-l="${i}"${cls ? ` class="${cls}"` : ''}>${i}</div>`;
     }
     gutter.innerHTML = g;
+    drawBands(bands);
     syncScroll();
+  }
+
+  // ---- bands: the lines a graph node led to, the rules of a debugger step ----
+
+  let focus = null; // { key, targets: [{ a, b, from, to }], cur, mark, mentions, flash }
+  const breakpoints = new Set(); // line numbers
+  const bandsEl = $('bands');
+
+  function currentBands() {
+    const list = [];
+    if (dbg) {
+      for (const ri of dbg.steps[dbg.k].rules) {
+        const rule = dbg.r.rules[ri];
+        if (rule) list.push({ from: rule.line, to: rule.endLine ?? rule.line, cls: 'step' });
+      }
+    }
+    if (focus) {
+      const t = focus.targets[focus.cur];
+      list.push({ from: t.from, to: t.to, cls: 'focus', flash: focus.flash });
+    }
+    return list;
+  }
+
+  function drawBands(bands) {
+    const cs = getComputedStyle(src);
+    const lh = parseFloat(cs.lineHeight) || LINE;
+    const top = parseFloat(cs.paddingTop) || 0;
+    bandsEl.innerHTML = bands.map((x) =>
+      `<div class="band ${x.cls}${x.flash ? ' flash' : ''}" style="top:${top + (x.from - 1) * lh}px;height:${(x.to - x.from + 1) * lh}px"></div>`).join('');
+    if (focus) focus.flash = false;
+  }
+
+  /** Scrolls the editor so that `line` stands a third of the way down, unless it is in view. */
+  function revealLine(line, always) {
+    const lh = parseFloat(getComputedStyle(src).lineHeight) || LINE;
+    const y = (line - 1) * lh;
+    if (always || y < src.scrollTop || y + lh > src.scrollTop + src.clientHeight) {
+      src.scrollTop = Math.max(0, y - src.clientHeight / 3);
+    }
+    syncScroll();
+  }
+
+  function clearFocus() {
+    if (!focus) return;
+    focus = null;
+    render();
   }
 
   function syncScroll() {
     hl.scrollTop = src.scrollTop;
     hl.scrollLeft = src.scrollLeft;
     gutter.scrollTop = src.scrollTop;
+    bandsEl.style.transform = `translateY(${-src.scrollTop}px)`;
   }
 
   function showDiags(list) {
@@ -192,8 +246,7 @@
     const b = Math.max(offsetOf(starts, text, d.endLine, d.endCol), a);
     src.focus();
     src.setSelectionRange(a, b);
-    src.scrollTop = Math.max(0, (d.line - 4) * LINE);
-    syncScroll();
+    revealLine(d.line, true);
   }
 
   function modeCode() {
@@ -221,6 +274,7 @@
 
   async function runProgram() {
     if (!engine) return;
+    syncStepButton(); // an example or a mode pragma may have set the mode
     const t0 = performance.now();
     let r;
     try {
@@ -247,6 +301,7 @@
     const errors = r.diagnostics.filter((d) => d.severity === 'error').length;
     const modelsEl = $('models');
     lastResult = r;
+    lastMs = ms;
     if (!r.ran) {
       summary.innerHTML = `<strong>Not run</strong>: ${errors} error(s) in the program.`;
       modelsEl.hidden = true;
@@ -312,8 +367,8 @@
     const relItem = (rel) => ({
       key: rel.name,
       label: rel.name,
-      count: rel.rows.length,
-      cls: rel.ext ? 'ext' : '',
+      count: shownRows(rel),
+      cls: `${rel.ext ? 'ext' : ''}${dbg && dbg.r === r && dbg.fresh.has(rel.name) ? ' fresh' : ''}`,
       title: rel.ext ? 'input facts (ext)' : 'derived; click a row to see how it was derived',
       table: rel,
     });
@@ -361,24 +416,39 @@
 
   let currentTable = null;
 
+  /** The rows a table shows: while stepping, those derived up to the step. */
+  function stepOf() {
+    return dbg && dbg.r === lastResult ? dbg.k : null;
+  }
+
+  function shownRows(t) {
+    const k = stepOf();
+    return k === null || !t.steps ? t.rows.length : t.steps.filter((s) => s <= k).length;
+  }
+
   function showTable(t) {
     const wrap = $('table');
     currentTable = t || null;
     $('tableBar').hidden = !t;
     if (!t) { wrap.replaceChildren(); return; }
-    $('tableTitle').textContent = `${t.name ?? ''} · ${t.rows.length} row${t.rows.length === 1 ? '' : 's'}`;
-    if (t.rows.length === 0) {
-      wrap.innerHTML = '<div class="note">No facts.</div>';
+    const k = t.steps ? stepOf() : null;
+    const total = shownRows(t);
+    $('tableTitle').textContent = `${t.name ?? ''} · ${total} row${total === 1 ? '' : 's'}${k === null ? '' : ` after step ${k}`}`;
+    if (total === 0) {
+      wrap.innerHTML = `<div class="note">${k === null ? 'No facts.' : `No facts yet after step ${k}.`}</div>`;
       return;
     }
     const steps = t.steps;
     let html = '<table><thead><tr>';
     if (steps) html += '<th class="step" title="the step that derived the fact">step</th>';
-    html += t.columns.map((c, k) => `<th${typeof t.rows[0][k] === 'number' ? ' class="num"' : ''}>${esc(c)}</th>`).join('') + '</tr></thead><tbody>';
-    const n = Math.min(t.rows.length, MAX_ROWS);
-    for (let i = 0; i < n; i++) {
+    html += t.columns.map((c, j) => `<th${typeof t.rows[0][j] === 'number' ? ' class="num"' : ''}>${esc(c)}</th>`).join('') + '</tr></thead><tbody>';
+    let n = 0;
+    for (let i = 0; i < t.rows.length && n < MAX_ROWS; i++) {
+      if (k !== null && steps[i] > k) continue;
+      n++;
       const why = t.from && t.from[i];
-      html += why ? `<tr class="why" data-row="${i}" title="Why? Show how this fact was derived">` : '<tr>';
+      const cls = [why && 'why', k !== null && steps[i] === k && k > 0 && 'new'].filter(Boolean).join(' ');
+      html += `<tr${cls ? ` class="${cls}"` : ''}${why ? ` data-row="${i}" title="Why? Show how this fact was derived"` : ''}>`;
       if (steps) html += `<td class="step">${steps[i]}</td>`;
       for (const v of t.rows[i]) {
         html += typeof v === 'number' ? `<td class="num">${v}</td>` : v === null ? '<td>NaN</td>' : `<td>${esc(v)}</td>`;
@@ -386,7 +456,7 @@
       html += '</tr>';
     }
     html += '</tbody></table>';
-    if (t.rows.length > n) html += `<div class="note">Showing ${n} of ${t.rows.length} rows.</div>`;
+    if (total > n) html += `<div class="note">Showing ${n} of ${total} rows.</div>`;
     wrap.innerHTML = html;
     if (t.from) {
       wrap.querySelectorAll('tr.why').forEach((tr) => tr.addEventListener('click', () => explain(t.name, Number(tr.dataset.row))));
@@ -396,6 +466,7 @@
   // ---- graphs ----
 
   let lastResult = null;
+  let lastMs = 0;
   let currentRels = [];
   let explained = null; // a rendered derivation graph
   let activeGraph = readStore(GRAPH_KEY) || 'pdg';
@@ -434,6 +505,198 @@
     if (v === 'picture') drawPicture();
     else picPlaying = false;
   }
+
+  // ---- step by step: the run replayed one step of the evaluation at a time ----
+  //
+  // Step 0 is the given facts; step j applies the rules to the facts of the
+  // steps before it and adds what is new (the engine records, for every fact,
+  // its step and the rule that first derived it). A stratum ends with a step
+  // that derives nothing: its fixpoint.
+
+  let dbg = null; // { r, k, steps: [{ facts, rules, stratum, fixpoint }], fresh, playing }
+  const PLAY_MS = 900;
+  let dbgTimer = 0;
+
+  function debugSteps(r) {
+    const stratumOf = new Map();
+    r.strata.forEach((names, s) => names.forEach((n) => stratumOf.set(n, s)));
+    const steps = Array.from({ length: r.steps + 1 }, () => ({ facts: [], rules: new Set(), stratum: null, fixpoint: false }));
+    for (const rel of r.relations) {
+      rel.steps?.forEach((st, i) => {
+        const at = steps[st];
+        if (!at) return;
+        const f = rel.from?.[i];
+        at.facts.push({ rel: rel.name, i, rule: f ? f[0] : null });
+        if (f) at.rules.add(f[0]);
+        if (st > 0 && !rel.ext) at.stratum = stratumOf.get(rel.name) ?? at.stratum;
+      });
+    }
+    // the steps that derived nothing: each stratum's last, or all of a stratum that derived nothing
+    let p = 1;
+    for (let s = 0; s < r.strata.length && p < steps.length; s++) {
+      while (p < steps.length && steps[p].stratum === s) p++;
+      if (p < steps.length && steps[p].facts.length === 0) {
+        steps[p].stratum = s;
+        steps[p].fixpoint = true;
+        p++;
+      }
+    }
+    for (const st of steps) st.facts.sort((x, y) => (x.rule ?? -1) - (y.rule ?? -1) || x.rel.localeCompare(y.rel) || x.i - y.i);
+    return steps;
+  }
+
+  async function startDebug() {
+    if (modeCode() !== 0) {
+      setStatus('Step by step follows Compute; a search plays in the Picture tab', true);
+      return;
+    }
+    stopDebug();
+    await runProgram();
+    const r = lastResult;
+    if (!r || !r.ran || r.search) return;
+    dbg = { r, k: 0, steps: debugSteps(r), fresh: new Set(), playing: false };
+    $('dbgSlider').max = String(r.steps);
+    $('debug').hidden = false;
+    if (leftView !== 'program') setLeftView('program');
+    showStep(0);
+  }
+
+  function stopDebug() {
+    if (!dbg) return;
+    clearInterval(dbgTimer);
+    dbg = null;
+    $('debug').hidden = true;
+    render();
+    if (lastResult) showResult(lastResult, lastMs);
+  }
+
+  function ruleLabel(ri) {
+    return dbg.r.rules[ri]?.label ?? `R${ri + 1}`;
+  }
+
+  function showStep(k) {
+    if (!dbg) return;
+    const max = dbg.steps.length - 1;
+    dbg.k = Math.max(0, Math.min(max, k));
+    const st = dbg.steps[dbg.k];
+    dbg.fresh = new Set(dbg.k > 0 ? st.facts.map((f) => f.rel) : []);
+    $('dbgSlider').value = String(dbg.k);
+    const stratum = st.stratum !== null ? dbg.r.strata[st.stratum] : null;
+    const where = stratum ? ` · stratum ${st.stratum + 1}: ${stratum.join(', ')}` : '';
+    let what;
+    if (dbg.k === 0) what = `${st.facts.length} given fact(s)`;
+    else if (st.fixpoint) what = 'nothing new: the stratum is complete (its fixpoint)';
+    else what = `${st.facts.length} new fact(s) by ${[...st.rules].sort((a, b) => a - b).map(ruleLabel).join(', ')}`;
+    const end = dbg.k === max ? (dbg.r.stopped ? ` · ${dbg.r.stopped}` : ' · the end: this is the model') : '';
+    $('dbgInfo').innerHTML = `<strong>Step ${dbg.k}</strong> of ${max} · ${esc(what)}${esc(where)}${esc(end)}`;
+    const SHOW = 200;
+    const list = st.facts.slice(0, SHOW);
+    const rels = new Map(dbg.r.relations.map((x) => [x.name, x]));
+    $('dbgFacts').innerHTML = list.map((f) => {
+      const row = rels.get(f.rel).rows[f.i];
+      return `<li data-rel="${esc(f.rel)}" data-i="${f.i}"${f.rule !== null ? ' title="Why? Show how this fact was derived"' : ''}>`
+        + `<span class="by">${f.rule !== null ? esc(ruleLabel(f.rule)) : 'given'}</span>${esc(factText(f.rel, row))}</li>`;
+    }).join('') + (st.facts.length > SHOW ? `<li class="more">and ${st.facts.length - SHOW} more</li>` : '');
+    $('dbgBack').disabled = $('dbgFirst').disabled = dbg.k === 0;
+    $('dbgNext').disabled = $('dbgCont').disabled = dbg.k === max;
+    $('dbgPlay').innerHTML = dbg.playing ? '&#9208; Pause' : '&#9205; Play';
+    render();
+    const first = [...st.rules].map((ri) => dbg.r.rules[ri]?.line).filter(Boolean).sort((a, b) => a - b)[0];
+    if (first) revealLine(first, false);
+    showResult(dbg.r, lastMs);
+  }
+
+  /** The rules a breakpoint is set on: those whose lines take in a marked line number. */
+  function breakRules() {
+    const set = new Set();
+    dbg.r.rules.forEach((rule, ri) => {
+      for (let l = rule.line; l <= (rule.endLine ?? rule.line); l++) if (breakpoints.has(l)) set.add(ri);
+    });
+    return set;
+  }
+
+  function nextBreak(from) {
+    const rules = breakRules();
+    for (let k = from + 1; k < dbg.steps.length; k++) {
+      if ([...dbg.steps[k].rules].some((ri) => rules.has(ri))) return k;
+    }
+    return null;
+  }
+
+  function pauseDebug() {
+    clearInterval(dbgTimer);
+    if (dbg) dbg.playing = false;
+  }
+
+  function playDebug() {
+    if (!dbg) return;
+    if (dbg.playing) { pauseDebug(); showStep(dbg.k); return; }
+    if (dbg.k === dbg.steps.length - 1) showStep(0);
+    dbg.playing = true;
+    const brk = breakRules();
+    dbgTimer = setInterval(() => {
+      if (!dbg) return;
+      const k = dbg.k + 1;
+      const stop = k >= dbg.steps.length - 1 || [...dbg.steps[k].rules].some((ri) => brk.has(ri));
+      if (stop) pauseDebug();
+      showStep(k);
+    }, PLAY_MS);
+    showStep(dbg.k);
+  }
+
+  function stepBy(d) {
+    if (!dbg) return;
+    pauseDebug();
+    showStep(dbg.k + d);
+  }
+
+  function continueDebug() {
+    if (!dbg) return;
+    pauseDebug();
+    showStep(nextBreak(dbg.k) ?? dbg.steps.length - 1);
+  }
+
+  $('stepRun').addEventListener('click', startDebug);
+  $('dbgFirst').addEventListener('click', () => { pauseDebug(); showStep(0); });
+  $('dbgBack').addEventListener('click', () => stepBy(-1));
+  $('dbgNext').addEventListener('click', () => stepBy(1));
+  $('dbgPlay').addEventListener('click', playDebug);
+  $('dbgCont').addEventListener('click', continueDebug);
+  $('dbgStop').addEventListener('click', stopDebug);
+  $('dbgSlider').addEventListener('input', (e) => { pauseDebug(); showStep(Number(e.target.value)); });
+  $('dbgFacts').addEventListener('click', (e) => {
+    const li = e.target.closest('li[data-rel]');
+    if (li && li.title) explain(li.dataset.rel, Number(li.dataset.i));
+  });
+  // a rule's line number sets or clears a breakpoint on the rule
+  gutter.addEventListener('click', (e) => {
+    const l = Number(e.target.closest('[data-l]')?.dataset.l);
+    if (l) toggleBreakpoint(l);
+  });
+
+  function toggleBreakpoint(l) {
+    const rule = lastResult?.rules?.find((r) => r.line <= l && l <= (r.endLine ?? r.line));
+    const at = rule ? rule.line : l;
+    if (!rule && !breakpoints.has(at)) {
+      setStatus('A breakpoint goes on a rule: click the line number of a rule', true);
+      return;
+    }
+    if (breakpoints.has(at)) breakpoints.delete(at); else breakpoints.add(at);
+    render();
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'F9' && e.target === src) {
+      e.preventDefault();
+      const line = src.value.slice(0, src.selectionStart).split('\n').length;
+      toggleBreakpoint(line);
+      return;
+    }
+    if (!dbg) return;
+    if (e.key === 'F10') { e.preventDefault(); stepBy(e.shiftKey ? -1 : 1); }
+    else if (e.key === 'F8') { e.preventDefault(); continueDebug(); }
+    else if (e.key === 'Escape' && !e.target.closest('input, select')) stopDebug();
+  });
 
   // ---- picture: the result drawn as the problem looks (web/picture.js) ----
 
@@ -600,6 +863,11 @@
     note.textContent = g.kind === 'derivation' ? 'Click a fact to explain it in turn.' : 'Click a node to go to its definition.';
     wrap.innerHTML = g.svg;
     wrap.querySelectorAll('.g-node').forEach((el) => el.addEventListener('click', () => nodeClicked(g, el.dataset.id)));
+    // while stepping: the predicates the step derived facts of, and the rules that derived them
+    if (stepOf() !== null && g.kind !== 'derivation') {
+      const lit = new Set([...dbg.fresh, ...[...dbg.steps[dbg.k].rules].map((ri) => `R${ri + 1}`)]);
+      wrap.querySelectorAll('.g-node').forEach((el) => el.classList.toggle('lit', lit.has(el.dataset.id)));
+    }
   }
 
   function nodeClicked(g, id) {
@@ -609,7 +877,64 @@
       return;
     }
     const meta = g.nodes.find((x) => x.id === id);
-    if (meta && meta.line) jumpTo({ line: meta.line, col: meta.col, endLine: meta.line, endCol: meta.col });
+    if (!meta || !meta.line) return;
+    const key = `${g.kind}\t${id}`;
+    // clicking the node again goes on to the next place its predicate is mentioned
+    if (focus && focus.key === key && focus.targets.length > 1) focus.cur = (focus.cur + 1) % focus.targets.length;
+    else focus = focusOf(key, id, meta);
+    showFocus();
+  }
+
+  const IDENT = /^[\p{L}_][\p{L}\p{N}_]*/u;
+
+  /**
+   * Where a graph node leads: its definition, and for a predicate (or a
+   * rule, by its head) every other place the predicate is mentioned.
+   */
+  function focusOf(key, id, meta) {
+    const text = src.value;
+    const starts = lineStarts(text);
+    const a = offsetOf(starts, text, meta.line, meta.col);
+    const b = meta.endLine ? Math.max(offsetOf(starts, text, meta.endLine, meta.endCol), a) : a;
+    const name = IDENT.exec(text.slice(a))?.[0];
+    const isPred = name && (name === id || /^R\d+$/.test(id));
+    const ruleAt = (line) => lastResult?.rules?.find((r) => r.line <= line && line <= (r.endLine ?? r.line));
+    const lineOf = (off) => {
+      let lo = 0;
+      let hi = starts.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (starts[mid] <= off) lo = mid; else hi = mid - 1;
+      }
+      return lo + 1;
+    };
+    const home = { a, b: isPred ? a + name.length : b, from: meta.line, to: meta.endLine ?? meta.line };
+    const targets = [home];
+    if (isPred) {
+      for (const m of text.matchAll(TOKEN)) {
+        if (m[0] !== name || m.index === a) continue;
+        const line = lineOf(m.index);
+        const rule = ruleAt(line);
+        targets.push({ a: m.index, b: m.index + name.length, from: rule ? rule.line : line, to: rule ? rule.endLine ?? rule.line : line });
+      }
+    }
+    return { key, name: isPred ? name : null, targets, cur: 0 };
+  }
+
+  function showFocus() {
+    const t = focus.targets[focus.cur];
+    focus.mark = [t.a, t.b];
+    focus.mentions = focus.targets.filter((x) => x !== t).map((x) => [x.a, x.b]);
+    focus.flash = true;
+    if (leftView !== 'program') setLeftView('program');
+    src.focus({ preventScroll: true });
+    src.setSelectionRange(t.a, t.a);
+    render();
+    revealLine(t.from, true);
+    const n = focus.targets.length;
+    $('graphNote').textContent = focus.name && n > 1
+      ? `${focus.name}: ${focus.cur + 1} of ${n} places it is mentioned. Click the node again for the next.`
+      : 'Click a node to go to its definition.';
   }
 
   function factText(name, row) {
@@ -1459,14 +1784,22 @@
 
   src.addEventListener('scroll', syncScroll);
   src.addEventListener('input', () => {
+    // an edit ends what pointed into the old text: the graph's highlight, the step-by-step replay
+    focus = null;
+    stopDebug();
+    const lines = lineStarts(src.value).length;
+    for (const l of [...breakpoints]) if (l > lines) breakpoints.delete(l);
     render();
     writeStore(DRAFT_KEY, src.value);
     clearTimeout(checkTimer);
     checkTimer = setTimeout(check, 250);
   });
+  src.addEventListener('mousedown', clearFocus);
   src.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') clearFocus();
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
+      stopDebug();
       runProgram();
     } else if (e.key === 'Tab' && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
@@ -1474,9 +1807,18 @@
       src.dispatchEvent(new Event('input'));
     }
   });
-  runBtn.addEventListener('click', runProgram);
+  runBtn.addEventListener('click', () => { stopDebug(); runProgram(); });
+  function syncStepButton() {
+    const b = $('stepRun');
+    b.disabled = !engine || modeCode() !== 0;
+    b.title = modeCode() !== 0
+      ? 'Step by step follows Compute: a search goes through its choices, which the Picture tab plays as a film'
+      : "Run step by step: F10 the next step, F8 on to the next breakpoint (click a rule's line number to set one), Esc ends";
+  }
   modeSel.addEventListener('change', () => {
     writeStore(MODE_KEY, modeSel.value);
+    stopDebug();
+    syncStepButton();
     runProgram();
   });
 
@@ -1520,6 +1862,7 @@
     showLoadedExample();
     render();
     runBtn.disabled = true;
+    $('stepRun').disabled = true;
     try {
       const b64 = window.DLQ_WASM_BASE64;
       if (!b64) throw new Error('web/dlq-wasm.js is missing: run node tools/build-web.mjs');
@@ -1528,6 +1871,7 @@
       for (let i = 0; i < bin.length; i++) wasmBytes[i] = bin.charCodeAt(i);
       engine = await instantiate();
       runBtn.disabled = false;
+      syncStepButton();
       setStatus('ready — Ctrl+Enter runs');
       runProgram();
     } catch (e) {
