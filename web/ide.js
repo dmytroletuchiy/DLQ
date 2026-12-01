@@ -598,6 +598,7 @@
     $('dbgFollow').checked = true;
     $('dbgSlider').max = String(r.steps);
     $('debug').hidden = false;
+    fitFacts();
     $('stepRun').classList.add('on');
     if (leftView !== 'program') setLeftView('program');
     showStep(0);
@@ -722,7 +723,52 @@
     showStep(nextBreak(dbg.k) ?? dbg.steps.length - 1);
   }
 
+  // the step panel's height: its list of new facts, dragged by the panel's top edge and kept
+  const FACTS_KEY = 'dlq.ide.factsHeight';
+  let fitFacts = () => {};
+  {
+    const facts = $('dbgFacts');
+    const grip = $('dbgResize');
+    // as tall as asked, but no taller than the room the editor's least height and the notes' leave
+    const set = (h) => {
+      const view = $('programView');
+      const editor = document.querySelector('.editor');
+      const notes = $('diags');
+      const rest = $('debug').offsetHeight - facts.offsetHeight;
+      const most = view.clientHeight - (parseFloat(getComputedStyle(editor).minHeight) || 0) - rest - (notes.hidden ? 0 : 34);
+      const v = Math.round(Math.max(24, Math.min(most, h)));
+      document.documentElement.style.setProperty('--dbg-facts-h', `${v}px`);
+      facts.classList.add('sized');
+      return v;
+    };
+    // the height kept from before, fitted to this window when the panel opens
+    fitFacts = () => { const kept = Number(readStore(FACTS_KEY)); if (kept > 0) set(kept); };
+    window.addEventListener('resize', () => { if (dbg) fitFacts(); });
+    let drag = null;
+    grip.addEventListener('pointerdown', (e) => {
+      drag = { y: e.clientY, h: facts.offsetHeight };
+      grip.setPointerCapture(e.pointerId);
+      grip.classList.add('dragging');
+      e.preventDefault();
+    });
+    grip.addEventListener('pointermove', (e) => { if (drag) set(drag.h + drag.y - e.clientY); });
+    const end = () => {
+      if (!drag) return;
+      drag = null;
+      grip.classList.remove('dragging');
+      writeStore(FACTS_KEY, String(facts.offsetHeight));
+    };
+    grip.addEventListener('pointerup', end);
+    grip.addEventListener('pointercancel', end);
+    grip.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      writeStore(FACTS_KEY, String(set(facts.offsetHeight + (e.key === 'ArrowUp' ? 20 : -20))));
+    });
+  }
+
   $('stepRun').addEventListener('click', startDebug);
+
   $('dbgFirst').addEventListener('click', () => { pauseDebug(); showStep(0); });
   $('dbgBack').addEventListener('click', () => stepBy(-1));
   $('dbgNext').addEventListener('click', () => stepBy(1));

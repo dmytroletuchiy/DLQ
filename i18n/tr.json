@@ -480,7 +480,9 @@
   "there is no picture '{kind}' (there are: {kinds})": "'{kind}' adında resim yok (olanlar: {kinds})",
   "run the program to see its picture": "resmini görmek için programı çalıştırın",
   "The picture cannot be drawn: {reason}": "Resim çizilemiyor: {reason}",
-  "this browser cannot record video": "bu tarayıcı video kaydedemiyor"
+  "this browser cannot record video": "bu tarayıcı video kaydedemiyor",
+  "Resize the step panel": "Adım panelinin yüksekliğini değiştir",
+  "Drag to make the list of new facts taller or shorter": "Yeni olgular listesini uzatmak ya da kısaltmak için sürükleyin"
  },
  "examples": {
   "Minimal paths on a graph (dissertation, Appendix B). path numbers each derived path with the counter type. ~{ .. } is a partial attributive: \"does not exist yet\" (at this step); ~[ .. ] is a full attributive: \"does not exist\" (in the final model).": "Bir graf üzerinde minimal yollar (tez, Ek B). path, türetilen her yolu sayaç tipiyle numaralar. ~{ .. } kısmi niteleyicidir: “henüz yok” (bu adımda); ~[ .. ] tam niteleyicidir: “yok” (son modelde).",

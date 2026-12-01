@@ -480,7 +480,9 @@
   "there is no picture '{kind}' (there are: {kinds})": "図 '{kind}' はありません（使えるのは {kinds}）",
   "run the program to see its picture": "プログラムを実行すると図が表示されます",
   "The picture cannot be drawn: {reason}": "図を描画できません：{reason}",
-  "this browser cannot record video": "このブラウザは動画を記録できません"
+  "this browser cannot record video": "このブラウザは動画を記録できません",
+  "Resize the step panel": "ステップパネルの高さを変える",
+  "Drag to make the list of new facts taller or shorter": "ドラッグして新しい事実の一覧を高く、または低くする"
  },
  "examples": {
   "Minimal paths on a graph (dissertation, Appendix B). path numbers each derived path with the counter type. ~{ .. } is a partial attributive: \"does not exist yet\" (at this step); ~[ .. ] is a full attributive: \"does not exist\" (in the final model).": "グラフ上の最小経路（学位論文、付録 B）。path は導出した各経路にカウンタ型で番号を付ける。~{ .. } は部分属性式で「まだ存在しない」（このステップで）、~[ .. ] は完全属性式で「存在しない」（最終的なモデルで）と読む。",

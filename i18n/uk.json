@@ -480,7 +480,9 @@
   "there is no picture '{kind}' (there are: {kinds})": "малюнка '{kind}' немає (є: {kinds})",
   "run the program to see its picture": "запустіть програму, щоб побачити її малюнок",
   "The picture cannot be drawn: {reason}": "Не вдається намалювати малюнок: {reason}",
-  "this browser cannot record video": "цей браузер не може записувати відео"
+  "this browser cannot record video": "цей браузер не може записувати відео",
+  "Resize the step panel": "Змінити висоту панелі кроків",
+  "Drag to make the list of new facts taller or shorter": "Перетягніть, щоб зробити список нових фактів вищим або нижчим"
  },
  "examples": {
   "Minimal paths on a graph (dissertation, Appendix B). path numbers each derived path with the counter type. ~{ .. } is a partial attributive: \"does not exist yet\" (at this step); ~[ .. ] is a full attributive: \"does not exist\" (in the final model).": "Мінімальні шляхи в графі (дисертація, додаток B). path нумерує кожен виведений шлях типом-лічильником. ~{ .. } — частковий атрибутив: «ще не існує» (на цьому кроці); ~[ .. ] — повний атрибутив: «не існує» (у підсумковій моделі).",

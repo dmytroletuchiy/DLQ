@@ -480,7 +480,9 @@
   "there is no picture '{kind}' (there are: {kinds})": "没有名为 '{kind}' 的图示（现有：{kinds}）",
   "run the program to see its picture": "运行程序以查看其图示",
   "The picture cannot be drawn: {reason}": "无法绘制图示：{reason}",
-  "this browser cannot record video": "此浏览器无法录制视频"
+  "this browser cannot record video": "此浏览器无法录制视频",
+  "Resize the step panel": "调整单步面板的高度",
+  "Drag to make the list of new facts taller or shorter": "拖动以加高或降低新事实列表"
  },
  "examples": {
   "Minimal paths on a graph (dissertation, Appendix B). path numbers each derived path with the counter type. ~{ .. } is a partial attributive: \"does not exist yet\" (at this step); ~[ .. ] is a full attributive: \"does not exist\" (in the final model).": "图上的最小路径（论文附录 B）。path 用计数器类型为每条推导出的路径编号。~{ .. } 是部分限定式：“尚不存在”（在这一步）；~[ .. ] 是完全限定式：“不存在”（在最终模型中）。",

@@ -402,7 +402,14 @@ tr.new td { background: color-mix(in srgb, var(--warn) 16%, transparent); }
 /* the panel keeps one height from step to step, so its buttons stay under the pointer */
 .dbg-info { padding: 2px 12px 4px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dbg-info strong { color: var(--fg); }
-.dbg-facts { flex: 0 1 auto; height: calc(5 * 1.5em + 4px); min-height: calc(1.5em + 4px); overflow: auto; margin: 0; padding: 0 0 4px; list-style: none; font: 13px/1.5 var(--mono); }
+/* the panel's top edge: drag it (or use the arrow keys) to give the list of new facts more or fewer lines */
+.debug { position: relative; overflow: hidden; }
+.dbg-resize { position: absolute; left: 0; right: 0; top: 0; height: 7px; cursor: ns-resize; z-index: 2; touch-action: none; }
+.dbg-resize:hover, .dbg-resize:focus-visible, .dbg-resize.dragging { outline: none; background: linear-gradient(var(--accent) 3px, transparent 3px); }
+/* a height the reader chose holds; the notes below give way instead */
+.dbg-facts.sized { flex-shrink: 0; }
+.debug-bar, .dbg-info { flex-shrink: 0; }
+.dbg-facts { flex: 0 1 auto; height: var(--dbg-facts-h, calc(5 * 1.5em + 4px)); min-height: calc(1.5em + 4px); overflow: auto; margin: 0; padding: 0 0 4px; list-style: none; font: 13px/1.5 var(--mono); }
 .dbg-facts li { padding: 0 12px; white-space: nowrap; }
 .dbg-facts li[title] { cursor: pointer; }
 .dbg-facts li[title]:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }

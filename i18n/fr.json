@@ -480,7 +480,9 @@
   "there is no picture '{kind}' (there are: {kinds})": "il n’existe pas d’image « {kind} » (il existe : {kinds})",
   "run the program to see its picture": "exécutez le programme pour voir son image",
   "The picture cannot be drawn: {reason}": "L’image ne peut pas être dessinée : {reason}",
-  "this browser cannot record video": "ce navigateur ne peut pas enregistrer de vidéo"
+  "this browser cannot record video": "ce navigateur ne peut pas enregistrer de vidéo",
+  "Resize the step panel": "Redimensionner le panneau des étapes",
+  "Drag to make the list of new facts taller or shorter": "Faites glisser pour agrandir ou réduire la liste des nouveaux faits"
  },
  "examples": {
   "Minimal paths on a graph (dissertation, Appendix B). path numbers each derived path with the counter type. ~{ .. } is a partial attributive: \"does not exist yet\" (at this step); ~[ .. ] is a full attributive: \"does not exist\" (in the final model).": "Chemins minimaux dans un graphe (thèse, annexe B). path numérote chaque chemin dérivé avec le type compteur. ~{ .. } est un attributif partiel : « n’existe pas encore » (à cette étape) ; ~[ .. ] est un attributif complet : « n’existe pas » (dans le modèle final).",
