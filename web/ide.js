@@ -1238,6 +1238,14 @@
 
   // ---- export menu ----
 
+  /** A menu opens under its button, kept inside the window when the button is near its left edge. */
+  function keepInWindow(menu) {
+    menu.style.right = '';
+    if (menu.hidden) return;
+    const left = menu.getBoundingClientRect().left;
+    if (left < 8) menu.style.right = `${left - 8}px`;
+  }
+
   const exportMenu = $('exportMenu');
   const exportBtn = $('exportBtn');
   function closeExportMenu() {
@@ -1248,6 +1256,7 @@
     e.stopPropagation();
     exportMenu.hidden = !exportMenu.hidden;
     exportBtn.setAttribute('aria-expanded', String(!exportMenu.hidden));
+    keepInWindow(exportMenu);
     exportMenu.querySelector('[data-export="csv"]').disabled = !currentTable;
     exportMenu.querySelector('[data-export="zip"]').disabled = !currentRels.length;
   });
@@ -1279,6 +1288,7 @@
     helpMenu.hidden = !helpMenu.hidden;
     helpBtn.setAttribute('aria-expanded', String(!helpMenu.hidden));
     writeStore(SEEN_KEY, '1');
+    keepInWindow(helpMenu);
   });
   helpMenu.addEventListener('click', (e) => e.stopPropagation());
   document.addEventListener('click', closeHelp);

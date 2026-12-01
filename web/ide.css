@@ -192,10 +192,12 @@ body.resizing { cursor: col-resize; user-select: none; }
 
 /* Help: the keys and the guide */
 .help-btn { width: 30px; padding-left: 0; padding-right: 0; font-weight: 700; }
-.menu.help { min-width: 330px; padding: 10px 12px; gap: 8px; font-size: 13px; }
+.menu.help { min-width: min(330px, calc(100vw - 16px)); max-width: calc(100vw - 16px); padding: 10px 12px; gap: 8px; font-size: 13px; }
 .menu.help p { margin: 0; color: var(--muted); }
-.help-keys { border-collapse: collapse; }
-.help-keys td { padding: 3px 10px 3px 0; vertical-align: top; font-family: inherit; border: 0; }
+/* the card's keys are not a data table: the page's face, no stripes, lines that wrap */
+.help-keys { border-collapse: collapse; font: inherit; min-width: 0; }
+.help-keys tr, .help-keys tr:nth-child(even) { background: none; }
+.help-keys td { padding: 3px 10px 3px 0; vertical-align: top; border: 0; white-space: normal; }
 .help-keys tr { background: none; }
 .help-keys td:first-child { white-space: nowrap; }
 .menu.help kbd { font: 11px var(--mono); padding: 0 4px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--bg); }
