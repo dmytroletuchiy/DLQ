@@ -1,3 +1,4 @@
+// picture: sets cover output ground_cost optimum_output point
 // Optimizing a radiation monitoring network (dissertation, Appendix G).
 // Find the sets of control points that do not cover each other, and among
 // them the cheapest. ground builds the sets point by point (numbered by the

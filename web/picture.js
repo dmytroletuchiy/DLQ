@@ -20,6 +20,23 @@
 //       drawn bold; one model after another
 //   // picture: pick cover ground
 //       a graph cover(a, b); the nodes of a model's ground(node) filled
+//   // picture: tree parent ancestor generation
+//       a tree of parent(a, b, label?); a closure relation (or -) as curved
+//       arrows step by step; badge relations (node, value) under the nodes
+//   // picture: layers requires depth passed open
+//       items in columns by depth(item, n), arrows from requires(item, pre)'s
+//       prerequisite; per person, passed(person, item) and open(person, item)
+//   // picture: groups road component
+//       a directed graph; component(node, leader) coloured group by group
+//   // picture: sets cover output ground_cost optimum_output point
+//       candidate sets output(num, node) on a graph, their costs, the best;
+//       point(node, weight) labels the nodes
+//   // picture: teams member cost best know married
+//       candidate splits member(split, person, team), their costs, the best;
+//       pair relations drawn between two people of one team
+//   // picture: bars emp name salary over1000 lowest
+//       bars of emp by the named columns; each marker relation marks the
+//       bars it agrees with on the columns they share
 //   // picture: search [relation ..]
 //       the search itself: the facts it chooses, the tree of its choices,
 //       its models and dead ends (a search mode; the relations to list)
@@ -635,6 +652,536 @@
     };
   }
 
+  // ---- shared: boxes, curved arrows, numbers ----
+
+  /** A label in a rounded box centred at (x, y); returns its half width and height. */
+  function box(ctx, x, y, label, th, size, fill, stroke, bold) {
+    ctx.font = `600 ${size}px system-ui, sans-serif`;
+    const hw = ctx.measureText(label).width / 2 + size * 0.6;
+    const hh = size * 0.95;
+    roundRect(ctx, x - hw, y - hh, hw * 2, hh * 2, hh);
+    ctx.fillStyle = fill || th.panel;
+    ctx.fill();
+    ctx.lineWidth = bold ? 3 : 1.5;
+    ctx.strokeStyle = stroke || th.muted;
+    ctx.stroke();
+    ctx.fillStyle = th.fg;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x, y + 0.5);
+    ctx.textBaseline = 'alphabetic';
+    return [hw, hh];
+  }
+
+  /** The half size of a box() label, without drawing it. */
+  function boxSize(ctx, label, size) {
+    ctx.font = `600 ${size}px system-ui, sans-serif`;
+    return [ctx.measureText(label).width / 2 + size * 0.6, size * 0.95];
+  }
+
+  /** A line between two boxes (half sizes ha, hb), trimmed to their edges. */
+  function boxLink(ctx, a, b, ha, hb, colour, width, arrow, dash) {
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const len = Math.hypot(dx, dy) || 1;
+    const [ux, uy] = [dx / len, dy / len];
+    const trim = ([hw, hh]) => Math.min(Math.abs(ux) > 1e-6 ? hw / Math.abs(ux) : Infinity, Math.abs(uy) > 1e-6 ? hh / Math.abs(uy) : Infinity);
+    const ta = trim(ha);
+    const tb = trim(hb);
+    return link(ctx, [a[0] + ux * ta, a[1] + uy * ta], [b[0] - ux * tb, b[1] - uy * tb], 0, colour, width, arrow, dash);
+  }
+
+  /** A curved arrow from a to b, bulging to the right of the way. */
+  function curve(ctx, a, b, colour, width, bend = 0.3) {
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const c = [(a[0] + b[0]) / 2 - dy * bend, (a[1] + b[1]) / 2 + dx * bend];
+    ctx.strokeStyle = colour;
+    ctx.fillStyle = colour;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.quadraticCurveTo(c[0], c[1], b[0], b[1]);
+    ctx.stroke();
+    const t = Math.atan2(b[1] - c[1], b[0] - c[0]);
+    const hd = 7 + width;
+    ctx.beginPath();
+    ctx.moveTo(b[0], b[1]);
+    ctx.lineTo(b[0] - hd * Math.cos(t - 0.4), b[1] - hd * Math.sin(t - 0.4));
+    ctx.lineTo(b[0] - hd * Math.cos(t + 0.4), b[1] - hd * Math.sin(t + 0.4));
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  const num = (v) => (typeof v === 'number' && !Number.isInteger(v) ? String(Math.round(v * 100) / 100) : String(v));
+  const listed = (items, most = 6) => (items.length > most ? `${items.slice(0, most).join(', ')}, … (${items.length})` : items.join(', '));
+  const byName = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
+  const GREEN = '#30a46c';
+  const RED = '#e5484d';
+  const BADGES = ['#f76b15', GREEN, '#8e4ec6', '#d6409f'];
+
+  // ---- a tree, and what the rules derive over it ----
+
+  // edge(parent, child, label?) drawn as a tree from its roots down. A
+  // closure(a, b, ..) relation (an ancestor, a boss above) appears as curved
+  // arrows, step by step; badge relations (node, value, ..) label the nodes
+  // with their value as the evaluation derives it. '-' for no closure.
+  function tree(result, args) {
+    const [edgeName = 'edge', closureName = '-', ...badgeNames] = args;
+    const rels = relationsOf(result, 0);
+    const edges = need(rels, edgeName).rows.map((r) => ({ a: String(r[0]), b: String(r[1]), label: r.length > 2 ? num(r[2]) : null }));
+    const nodes = [...new Set(edges.flatMap((e) => [e.a, e.b]))];
+    const kids = new Map(nodes.map((v) => [v, []]));
+    for (const e of edges) kids.get(e.a).push(e.b);
+    const hasParent = new Set(edges.map((e) => e.b));
+    const roots = nodes.filter((v) => !hasParent.has(v));
+    if (!roots.length && nodes.length) roots.push(nodes[0]);
+    // the tidy layout: leaves left to right, a parent over its children; a
+    // node with two parents stands under the first
+    const at = new Map();
+    let slots = 0;
+    let depth = 0;
+    const place = (v, d) => {
+      if (at.has(v)) return;
+      at.set(v, { x: 0, d });
+      depth = Math.max(depth, d);
+      const mine = kids.get(v).filter((k) => !at.has(k));
+      mine.forEach((k) => place(k, d + 1));
+      const placed = mine.filter((k) => at.get(k).d === d + 1);
+      at.get(v).x = placed.length ? (at.get(placed[0]).x + at.get(placed[placed.length - 1]).x) / 2 : slots++;
+    };
+    roots.forEach((v) => place(v, 0));
+    for (const v of nodes) if (!at.has(v)) place(v, 0);
+
+    const closure = closureName !== '-' ? need(rels, closureName) : null;
+    const pairs = closure ? closure.rows.map((r, k) => ({ a: String(r[0]), b: String(r[1]), step: closure.steps[k] })) : [];
+    const badges = badgeNames.map((name, k) => {
+      const rel = need(rels, name);
+      return { name, colour: BADGES[k % BADGES.length], rows: rel.rows.map((r, j) => ({ node: String(r[0]), text: num(r[1]), step: rel.steps[j] })) };
+    });
+    // frames: the tree, then each step that derived a pair or a badge
+    const steps = [...new Set([...pairs.map((x) => x.step), ...badges.flatMap((b) => b.rows.map((x) => x.step))])].filter((s) => s > 0).sort((x, y) => x - y);
+    const frames = 1 + steps.length;
+    const shownAt = (i) => (i === 0 ? 0 : steps[i - 1]);
+
+    const caption = (i) => {
+      if (i === 0) {
+        const first = badges.filter((b) => b.rows.some((x) => x.step === 0)).map((b) => b.name);
+        return `The ${edgeName} tree${first.length ? `, with ${first.join(' and ')}` : ''}`;
+      }
+      const s = steps[i - 1];
+      const parts = [];
+      const fresh = pairs.filter((x) => x.step === s).map((x) => `${x.a} → ${x.b}`);
+      if (fresh.length) parts.push(`${closureName} ${listed(fresh)}`);
+      for (const b of badges) {
+        const got = b.rows.filter((x) => x.step === s).map((x) => `${x.node} ${x.text}`);
+        if (got.length) parts.push(`${b.name}: ${listed(got)}`);
+      }
+      return `Step ${s}: ${parts.join(' · ')}`;
+    };
+
+    function draw(ctx, w, h, i, p, th) {
+      const upTo = shownAt(i);
+      const next = p > 0 && i + 1 < frames ? shownAt(i + 1) : upTo;
+      const longest = Math.max(...nodes.map((v) => v.length));
+      const slotW = w / Math.max(1, slots);
+      const size = Math.max(9, Math.min(22, h * 0.035, slotW / (longest * 0.62 + 1.6)));
+      const rowH = (h - 2 * size * 1.5 - badges.length * size * 1.4) / Math.max(1, depth);
+      const xy = (v) => [slotW * (at.get(v).x + 0.5), size * 1.6 + at.get(v).d * Math.min(rowH, h * 0.3)];
+      const half = new Map(nodes.map((v) => [v, boxSize(ctx, v, size)]));
+      const direct = new Set(edges.map((e) => `${e.a}>${e.b}`));
+      // pairs of the closure: earlier ones thin, this step's bold, the next fading in
+      const pairState = (x) => (x.step <= upTo ? (x.step === upTo && i > 0 ? 2 : 1) : x.step <= next ? 3 : 0);
+      const lit = new Map(pairs.filter((x) => direct.has(`${x.a}>${x.b}`)).map((x) => [`${x.a}>${x.b}`, pairState(x)]));
+      for (const e of edges) {
+        const st = lit.get(`${e.a}>${e.b}`) ?? 0;
+        const colour = st === 2 || (st === 3 && p > 0.5) ? th.accent : th.muted;
+        const mid = boxLink(ctx, xy(e.a), xy(e.b), half.get(e.a), half.get(e.b), colour, st === 2 ? 3.5 : st ? 2.2 : 1.6, true);
+        if (e.label !== null) haloText(ctx, e.label, mid[0] + size * 0.5, mid[1], Math.round(size * 0.9), th, '700', th.muted);
+      }
+      for (const x of pairs) {
+        const st = pairState(x);
+        if (!st || direct.has(`${x.a}>${x.b}`)) continue;
+        const a = xy(x.a);
+        const b = xy(x.b);
+        const [ha, hb] = [half.get(x.a), half.get(x.b)];
+        ctx.globalAlpha = st === 3 ? ease(p) : st === 1 ? 0.35 : 1;
+        curve(ctx, [a[0] + ha[0] * 0.6, a[1] + ha[1]], [b[0] + hb[0] * 0.6, b[1] - hb[1]], th.accent, st === 2 ? 2.6 : 1.4, -0.25);
+        ctx.globalAlpha = 1;
+      }
+      for (const v of nodes) box(ctx, ...xy(v), v, th, size, th.panel, null, roots.includes(v));
+      // the badges: one line per relation under each node
+      badges.forEach((b, k) => {
+        for (const x of b.rows) {
+          if (x.step > next) continue;
+          const [cx, cy] = xy(x.node);
+          ctx.globalAlpha = x.step > upTo ? ease(p) : 1;
+          haloText(ctx, x.text, cx, cy + half.get(x.node)[1] + size * (0.75 + 1.25 * k), Math.round(size * 0.95), th, '700', b.colour);
+          ctx.globalAlpha = 1;
+        }
+      });
+      // the key: which colour is which relation
+      ctx.font = `600 ${Math.round(size * 0.9)}px system-ui, sans-serif`;
+      ctx.textAlign = 'left';
+      let lx = 8;
+      for (const b of badges) {
+        ctx.fillStyle = b.colour;
+        ctx.fillText(b.name, lx, h - 6);
+        lx += ctx.measureText(b.name).width + 14;
+      }
+      if (closure) {
+        ctx.fillStyle = th.accent;
+        ctx.fillText(`⤳ ${closureName}`, lx, h - 6);
+      }
+    }
+
+    return { frames, caption, draw };
+  }
+
+  // ---- layers: what depends on what, and who may take what ----
+
+  // edge(item, prerequisite): each item stands in the column of its
+  // layer(item, n); arrows run from a prerequisite to what needs it. One
+  // frame per person: done(person, item) filled green, open(person, item)
+  // ringed - ready to take - the rest waiting.
+  function layers(result, args) {
+    const [edgeName = 'requires', layerName = 'depth', doneName = 'passed', openName = 'open'] = args;
+    const rels = relationsOf(result, 0);
+    const edges = need(rels, edgeName).rows.map((r) => [String(r[1]), String(r[0])]); // prerequisite -> item
+    const layer = new Map(need(rels, layerName).rows.map((r) => [String(r[0]), Number(r[1])]));
+    const nodes = [...new Set([...layer.keys(), ...edges.flat()])];
+    for (const v of nodes) if (!layer.has(v)) layer.set(v, 0);
+    const cols = [...new Set(layer.values())].sort((a, b) => a - b);
+    // within a column, each item near the items it needs
+    const row = new Map();
+    for (const c of cols) {
+      const these = nodes.filter((v) => layer.get(v) === c);
+      const pull = (v) => {
+        const ps = edges.filter(([, b]) => b === v).map(([a]) => row.get(a)).filter((x) => x !== undefined);
+        return ps.length ? ps.reduce((s, x) => s + x, 0) / ps.length : Infinity;
+      };
+      these.sort((a, b) => pull(a) - pull(b) || byName(a, b));
+      these.forEach((v, k) => row.set(v, (k + 0.5) / these.length));
+    }
+    const pairsOf = (name) => (rels.find((x) => x.name === name)?.rows ?? []).map((r) => [String(r[0]), String(r[1])]);
+    const done = pairsOf(doneName);
+    const open = pairsOf(openName);
+    const people = [...new Set([...done, ...open].map((x) => x[0]))].sort(byName);
+    const of = (list, who) => new Set(list.filter((x) => x[0] === who).map((x) => x[1]));
+    const frames = 1 + people.length;
+    const caption = (i) => {
+      if (i === 0) return `Each ${layerName} a column: an arrow from what is needed to what needs it`;
+      const who = people[i - 1];
+      const d = of(done, who);
+      const o = of(open, who);
+      return `${who}: ${doneName} ${listed([...d]) || 'nothing'} · ${openName} ${listed([...o]) || 'nothing'}`;
+    };
+
+    function draw(ctx, w, h, i, p, th) {
+      const who = people[(p > 0.5 ? i + 1 : i) - 1];
+      const d = who ? of(done, who) : new Set();
+      const o = who ? of(open, who) : new Set();
+      const size = Math.max(10, Math.min(22, h * 0.035, w / (cols.length * 7)));
+      const top = size * 2.6;
+      const xy = (v) => [(w / cols.length) * (cols.indexOf(layer.get(v)) + 0.5), top + row.get(v) * (h - top - size)];
+      const half = new Map(nodes.map((v) => [v, boxSize(ctx, v, size)]));
+      cols.forEach((c, k) => haloText(ctx, `${layerName} ${c}`, (w / cols.length) * (k + 0.5), size * 1.1, Math.round(size * 0.9), th, '600', th.muted));
+      for (const [a, b] of edges) {
+        const ready = d.has(a);
+        boxLink(ctx, xy(a), xy(b), half.get(a), half.get(b), ready ? GREEN : th.muted, ready ? 2.2 : 1.4, true, ready ? null : [5, 4]);
+      }
+      for (const v of nodes) {
+        const fill = d.has(v) ? '#30a46c33' : th.panel;
+        const stroke = d.has(v) ? GREEN : o.has(v) ? th.accent : th.muted;
+        box(ctx, ...xy(v), v, th, size, fill, stroke, o.has(v));
+      }
+      if (who) {
+        ctx.font = `600 ${Math.round(size * 0.9)}px system-ui, sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = GREEN;
+        ctx.fillText(`■ ${doneName}`, 8, h - 6);
+        ctx.fillStyle = th.accent;
+        ctx.fillText(`□ ${openName}`, 16 + ctx.measureText(`■ ${doneName}`).width, h - 6);
+      }
+    }
+
+    return { frames, caption, draw };
+  }
+
+  // ---- groups on a graph ----
+
+  // edge(a, b) a directed graph; group(node, leader) puts each node in a
+  // group, shown one group at a time and then all together.
+  function groups(result, args) {
+    const [edgeName = 'edge', groupName = 'group'] = args;
+    const rels = relationsOf(result, 0);
+    const edges = need(rels, edgeName).rows.map((r) => [String(r[0]), String(r[1])]);
+    const groupOf = new Map(need(rels, groupName).rows.map((r) => [String(r[0]), String(r[1])]));
+    const nodes = [...new Set([...edges.flat(), ...groupOf.keys()])];
+    const leaders = [...new Set(groupOf.values())];
+    const members = (g) => nodes.filter((v) => groupOf.get(v) === g).sort(byName);
+    leaders.sort((a, b) => members(b).length - members(a).length || byName(a, b));
+    const colour = (g) => RING_COLOURS[(leaders.indexOf(g) * 3) % RING_COLOURS.length];
+    const at = layoutGraph(nodes, edges);
+    const frames = 1 + leaders.length;
+    const caption = (i) => {
+      if (i === 0) return `The graph: ${nodes.length} nodes, ${edges.length} ${edgeName} arcs`;
+      const g = leaders[i - 1];
+      const m = members(g);
+      const text = m.length === 1 ? `${m[0]} stands alone` : `${listed(m)} reach each other`;
+      return `Group ${i} of ${leaders.length}: ${text}${i === leaders.length ? ` · ${leaders.length} groups in all` : ''}`;
+    };
+
+    function draw(ctx, w, h, i, p, th) {
+      const r = Math.max(16, Math.min(34, Math.min(w, h) / (nodes.length + 3)));
+      const xy = placer(at, w, h, Math.max(r + 8, Math.min(w, h) * 0.12));
+      const shown = new Set(leaders.slice(0, i));
+      const coming = p > 0 ? leaders[i] : null;
+      const lit = (v) => shown.has(groupOf.get(v));
+      for (const [a, b] of edges) {
+        const inside = groupOf.get(a) === groupOf.get(b) && (lit(a) || groupOf.get(a) === coming);
+        link(ctx, xy(a), xy(b), r, inside ? colour(groupOf.get(a)) : th.muted, inside ? 3 : 1.4, true, inside ? null : [5, 4]);
+      }
+      for (const v of nodes) {
+        const g = groupOf.get(v);
+        const k = lit(v) ? 1 : g === coming ? ease(p) : 0;
+        node(ctx, ...xy(v), r, '', th, th.panel, g === leaders[i - 1]);
+        if (k > 0) {
+          ctx.beginPath();
+          ctx.arc(...xy(v), r * k, 0, 2 * Math.PI);
+          ctx.fillStyle = colour(g);
+          ctx.fill();
+        }
+        haloText(ctx, v, ...xy(v), Math.max(10, Math.round(Math.min(r * 0.5, (r * 1.8) / (v.length * 0.58)))), th, '600');
+      }
+    }
+
+    return { frames, caption, draw };
+  }
+
+  // ---- candidate sets on a graph, and the cheapest ----
+
+  // edge(a, b) a graph; set(num, node) numbers candidate sets of its nodes;
+  // cost(num, c) their costs; best(num, ..) the chosen one; weight(node, w)
+  // labels the nodes.
+  function sets(result, args) {
+    const [edgeName = 'edge', setName = 'set', costName = '-', bestName = '-', weightName = '-'] = args;
+    const rels = relationsOf(result, 0);
+    const edges = need(rels, edgeName).rows.map((r) => [String(r[0]), String(r[1])]);
+    const lines = edges.filter(([a, b]) => a < b || !edges.some(([x, y]) => x === b && y === a));
+    const byNum = new Map();
+    for (const r of need(rels, setName).rows) {
+      if (!byNum.has(r[0])) byNum.set(r[0], new Set());
+      byNum.get(r[0]).add(String(r[1]));
+    }
+    const nums = [...byNum.keys()].sort((a, b) => a - b);
+    const cost = new Map((costName !== '-' ? need(rels, costName).rows : []).map((r) => [r[0], r[1]]));
+    const best = [...new Set((bestName !== '-' ? need(rels, bestName).rows : []).map((r) => r[0]))];
+    const weight = new Map((weightName !== '-' ? need(rels, weightName).rows : []).map((r) => [String(r[0]), num(r[1])]));
+    const nodes = [...new Set([...edges.flat(), ...[...byNum.values()].flatMap((s) => [...s])])];
+    const at = layoutGraph(nodes, lines);
+    const frames = [...nums.map((n) => ({ n })), ...best.map((n) => ({ n, best: true }))];
+    const describe = (n) => `${[...byNum.get(n)].sort(byName).join(', ')}${cost.has(n) ? ` — cost ${num(cost.get(n))}` : ''}`;
+    const caption = (i) => {
+      if (!frames.length) return 'No sets were found';
+      const f = frames[i];
+      return f.best ? `The cheapest: ${describe(f.n)}` : `Set ${i + 1} of ${nums.length}: ${describe(f.n)}`;
+    };
+
+    function draw(ctx, w, h, i, p, th) {
+      const f = frames[i];
+      if (!f) return;
+      const r = Math.max(16, Math.min(36, Math.min(w, h) / (nodes.length + 3)));
+      const xy = placer(at, w, h, Math.max(r + 8, Math.min(w, h) * 0.12));
+      for (const [a, b] of lines) link(ctx, xy(a), xy(b), r, th.muted, 2, false);
+      const now = byNum.get(f.n);
+      const next = p > 0 && frames[i + 1] ? byNum.get(frames[i + 1].n) : null;
+      const q = next ? ease(p) : 0;
+      const fill = f.best ? GREEN : '#3e63dd';
+      for (const v of nodes) {
+        const was = now.has(v);
+        const will = next ? next.has(v) : was;
+        const k = was ? (will ? 1 : 1 - q) : will ? q : 0;
+        node(ctx, ...xy(v), r, '', th, th.panel, false);
+        if (k > 0) {
+          ctx.beginPath();
+          ctx.arc(...xy(v), r * k, 0, 2 * Math.PI);
+          ctx.fillStyle = fill;
+          ctx.fill();
+        }
+        haloText(ctx, v, ...xy(v), Math.max(11, Math.round(r * 0.5)), th, '600');
+        if (weight.has(v)) haloText(ctx, weight.get(v), xy(v)[0] + r * 0.95, xy(v)[1] - r * 0.95, Math.round(r * 0.55), th, '700', th.accent);
+      }
+      if (f.best) {
+        ctx.strokeStyle = GREEN;
+        ctx.lineWidth = 5;
+        roundRect(ctx, 6, 6, w - 12, h - 12, 12);
+        ctx.stroke();
+      }
+    }
+
+    return { frames: Math.max(1, frames.length), caption, draw };
+  }
+
+  // ---- splits into teams, and the best ----
+
+  // member(split, person, team) numbers candidate splits; cost(split, level,
+  // total) or cost(split, total) their costs; best(split) the chosen ones;
+  // pair relations (a, b) - drawn between two people of one team, each in
+  // its own colour - say who belongs together and who does not.
+  function teams(result, args) {
+    const [memberName = 'member', costName = 'cost', bestName = 'best', ...pairNames] = args;
+    const rels = relationsOf(result, 0);
+    const member = need(rels, memberName).rows;
+    const costs = new Map();
+    for (const r of need(rels, costName).rows) {
+      if (!costs.has(r[0])) costs.set(r[0], []);
+      costs.get(r[0]).push(r.slice(1));
+    }
+    const splits = [...costs.keys()].sort((a, b) => a - b);
+    const teamOf = new Map(splits.map((s) => [s, new Map()]));
+    for (const [s, x, t] of member) teamOf.get(s)?.set(String(x), String(t));
+    const best = (rels.find((x) => x.name === bestName)?.rows ?? []).map((r) => r[0]).filter((s) => teamOf.has(s));
+    const people = [...new Set(member.map((r) => String(r[1])))].sort(byName);
+    const teamsAll = [...new Set(member.map((r) => String(r[2])))].sort(byName);
+    const STYLES = [{ colour: GREEN, width: 2.5 }, { colour: RED, width: 2, dash: [6, 5] }, { colour: '#f76b15', width: 2, dash: [2, 5] }];
+    const pairs = pairNames.map((name, k) => ({ name, ...STYLES[k % STYLES.length], rows: (rels.find((x) => x.name === name)?.rows ?? []).map((r) => [String(r[0]), String(r[1])]) }));
+    const frames = [...splits.map((s) => ({ s })), ...best.map((s) => ({ s, best: true }))];
+    const costText = (s) => costs.get(s).sort((a, b) => (b.length > 1 ? b[0] - a[0] : 0)).map((c) => (c.length > 1 ? `${num(c[1])} at level ${c[0]}` : num(c[0]))).join(', ');
+    const split = (s) => teamsAll.map((t) => `${t}: ${people.filter((x) => teamOf.get(s).get(x) === t).join(', ') || '—'}`).join(' · ');
+    const caption = (i) => {
+      if (!frames.length) return 'No splits were found';
+      const f = frames[i];
+      return `${f.best ? 'The best' : `Split ${i + 1} of ${splits.length}`}: ${split(f.s)} — cost ${costText(f.s)}`;
+    };
+
+    function draw(ctx, w, h, i, p, th) {
+      const f = frames[i];
+      if (!f) return;
+      const cols = teamsAll.length;
+      const R = Math.min((w / cols) * 0.24, h * 0.26);
+      const centre = (t) => [(w / cols) * (teamsAll.indexOf(t) + 0.5), h * 0.47];
+      const pr = Math.max(14, Math.min(40, R * 0.3));
+      const spot = (m, x) => {
+        const t = m.get(x);
+        const mates = people.filter((y) => m.get(y) === t);
+        const a = -Math.PI / 2 + (2 * Math.PI * mates.indexOf(x)) / Math.max(3, mates.length);
+        const [cx, cy] = centre(t);
+        return [cx + Math.cos(a) * R * 1.45, cy + Math.sin(a) * R * 1.45];
+      };
+      const now = teamOf.get(f.s);
+      const next = p > 0 && frames[i + 1] ? teamOf.get(frames[i + 1].s) : null;
+      const q = next ? ease(p) : 0;
+      const pos = new Map(people.map((x) => {
+        const a = spot(now, x);
+        if (!q) return [x, a];
+        const b = spot(next, x);
+        return [x, [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q]];
+      }));
+      for (const t of teamsAll) {
+        const [cx, cy] = centre(t);
+        ctx.beginPath();
+        ctx.arc(cx, cy, R, 0, 2 * Math.PI);
+        ctx.fillStyle = f.best ? '#30a46c33' : th.line;
+        ctx.fill();
+        haloText(ctx, t, cx, cy, Math.max(12, Math.round(R * 0.25)), th, '600', th.muted);
+      }
+      const shown = q > 0.5 ? next : now;
+      // each relation's line a little apart, so that a pair in two of them shows both
+      pairs.forEach((pr2, k) => {
+        const off = (k - (pairs.length - 1) / 2) * 6;
+        for (const [a, b] of pr2.rows) {
+          if (!pos.has(a) || !pos.has(b) || shown.get(a) !== shown.get(b)) continue;
+          const [pa, pb] = [pos.get(a), pos.get(b)];
+          const len = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) || 1;
+          const [nx, ny] = [(-(pb[1] - pa[1]) / len) * off, ((pb[0] - pa[0]) / len) * off];
+          link(ctx, [pa[0] + nx, pa[1] + ny], [pb[0] + nx, pb[1] + ny], pr, pr2.colour, pr2.width, false, pr2.dash);
+        }
+      });
+      for (const x of people) node(ctx, ...pos.get(x), pr, x, th, th.panel);
+      ctx.font = `600 ${Math.max(12, Math.round(h * 0.024))}px system-ui, sans-serif`;
+      ctx.textAlign = 'left';
+      let lx = 8;
+      for (const pr2 of pairs) {
+        ctx.fillStyle = pr2.colour;
+        ctx.fillText(`— ${pr2.name}`, lx, h - 6);
+        lx += ctx.measureText(`— ${pr2.name}`).width + 14;
+      }
+      if (f.best) {
+        ctx.strokeStyle = GREEN;
+        ctx.lineWidth = 5;
+        roundRect(ctx, 6, 6, w - 12, h - 12, 12);
+        ctx.stroke();
+      }
+    }
+
+    return { frames: Math.max(1, frames.length), caption, draw };
+  }
+
+  // ---- bars, and what the rules say about them ----
+
+  // rel(.., label, .., value, ..) drawn as bars; each marker relation, in the
+  // order the evaluation derived it, marks the bars it agrees with on the
+  // columns the two share (by name).
+  function bars(result, args) {
+    const [relName, labelCol, valueCol, ...markNames] = args;
+    const rels = relationsOf(result, 0);
+    const rel = need(rels, relName);
+    const li = rel.columns.indexOf(labelCol);
+    const vi = rel.columns.indexOf(valueCol);
+    if (li < 0 || vi < 0) throw new Error(`'${relName}' has no column '${li < 0 ? labelCol : valueCol}'`);
+    const rows = rel.rows;
+    const marks = markNames.map((name, k) => {
+      const m = need(rels, name);
+      const shared = m.columns.map((c, j) => [j, rel.columns.indexOf(c)]).filter(([, j]) => j >= 0);
+      const hits = new Set(rows.map((r, k2) => k2).filter((k2) => m.rows.some((mr) => shared.length && shared.every(([a, b]) => mr[a] === rows[k2][b]))));
+      return { name, hits, step: Math.min(...m.steps), colour: BADGES[k % BADGES.length] };
+    }).sort((a, b) => a.step - b.step);
+    const frames = 1 + marks.length;
+    const caption = (i) => {
+      if (i === 0) return `${relName}: ${valueCol} of each ${labelCol}`;
+      const m = marks[i - 1];
+      return `${m.name}: ${listed([...m.hits].map((k) => String(rows[k][li]))) || 'none'}`;
+    };
+
+    function draw(ctx, w, h, i, p, th) {
+      const shownMarks = marks.slice(0, p > 0.5 ? i + 1 : i);
+      const max = Math.max(...rows.map((r) => Number(r[vi])), 1);
+      const size = Math.max(11, Math.min(16, h / (rows.length * 2.6)));
+      const left = Math.max(...rows.map((r) => String(r[li]).length)) * size * 0.62 + 16;
+      // room on the right for the value and the names of the marks
+      ctx.font = `600 ${Math.round(size * 0.8)}px system-ui, sans-serif`;
+      const tags = marks.reduce((sum, m) => sum + ctx.measureText(m.name).width + 8, 0) + size * 4 + 12;
+      const barH = Math.min(size * 2, (h - 20) / rows.length * 0.7);
+      const gap = (h - 20) / rows.length;
+      rows.forEach((r, k) => {
+        const y = 10 + gap * (k + 0.5);
+        const len = ((w - left - tags) * Number(r[vi])) / max;
+        const mine = shownMarks.filter((m) => m.hits.has(k));
+        const newest = marks[i - 1];
+        const fresh = newest && newest.hits.has(k);
+        roundRect(ctx, left, y - barH / 2, Math.max(2, len), barH, 4);
+        ctx.fillStyle = mine.length ? mine[mine.length - 1].colour + (fresh ? '' : '99') : th.line;
+        ctx.fill();
+        ctx.font = `600 ${size}px system-ui, sans-serif`;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = th.fg;
+        ctx.fillText(String(r[li]), left - 8, y);
+        ctx.textAlign = 'left';
+        ctx.fillText(num(r[vi]), left + len + 6, y);
+        let tx = left + len + 12 + ctx.measureText(num(r[vi])).width;
+        ctx.font = `600 ${Math.round(size * 0.8)}px system-ui, sans-serif`;
+        for (const m of mine) {
+          ctx.fillStyle = m.colour;
+          ctx.fillText(m.name, tx, y);
+          tx += ctx.measureText(m.name).width + 8;
+        }
+        ctx.textBaseline = 'alphabetic';
+      });
+    }
+
+    return { frames, caption, draw };
+  }
+
   // ---- the search as a film ----
 
   // The search's trace (result.trace) as a tree: each choice a node, each
@@ -1065,7 +1612,7 @@
     return { frames, caption, draw };
   }
 
-  const KINDS = { towers, colouring, stacks, seating, matching, pick, spread, paths, trees, search };
+  const KINDS = { towers, colouring, stacks, seating, matching, pick, spread, paths, trees, tree, layers, groups, sets, teams, bars, search };
   // the kinds that can also play the search that found the models
   const FILMS = new Set(['colouring', 'seating', 'matching', 'pick']);
 

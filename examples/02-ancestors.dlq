@@ -1,3 +1,4 @@
+// picture: tree parent ancestor generation
 // Ancestors, and people with no children or no known ancestors.
 // ~[ .. ] reads a lower stratum completely, so ancestor is computed first.
 

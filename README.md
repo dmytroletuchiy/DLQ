@@ -195,7 +195,11 @@ A program can ask the IDE to draw its result as the problem looks, with a
 comment line such as `// picture: towers plan start stick`: the Towers of
 Hanoi, the blocks world, a coloured map, guests at tables, workers and tasks,
 points picked on a graph, a breadth-first search ring by ring, shortest paths
-step by step, candidate spanning trees. The picture plays as an animation and
+step by step, candidate spanning trees, a tree with what the rules derive over
+it (ancestors, a chain of command, a bill of materials), prerequisites in
+layers, the components of a graph, candidate sets and the cheapest, splits
+into teams, bars marked by what the rules say about them. Every example has
+one. The picture plays as an animation and
 records as a video. For a model search the colouring, seating, matching and
 pick pictures can also play the search that found the models: every choice,
 dead end and model in turn, beside the tree of the search. The kinds and their

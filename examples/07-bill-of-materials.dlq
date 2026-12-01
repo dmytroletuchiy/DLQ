@@ -1,3 +1,4 @@
+// picture: tree component - price assembly_cost
 // Bill of materials: how many of each basic part an assembly needs, and what
 // it costs. uses multiplies the quantities down the assembly tree; the counter
 // numbers every way a part is reached, so a part reached twice with the same

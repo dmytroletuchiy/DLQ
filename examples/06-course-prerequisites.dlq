@@ -1,3 +1,4 @@
+// picture: layers requires depth passed open
 // Which courses can each student take next? A course is open to a student
 // who has not passed it yet when "there is no prerequisite the student has
 // not passed" - a "for every" written as a quantifier inside a quantifier.

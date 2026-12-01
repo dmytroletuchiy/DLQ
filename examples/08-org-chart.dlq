@@ -1,3 +1,4 @@
+// picture: tree manages above team_size
 // An organisation chart: everyone's chain of command, the size of each
 // manager's whole team, salaries per department, and the people who earn
 // more than their own manager. Aggregates group by the other columns of the

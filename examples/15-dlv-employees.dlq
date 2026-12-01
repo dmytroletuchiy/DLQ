@@ -1,3 +1,4 @@
+// picture: bars emp name salary over1000 exists_lower_than lowest highest
 // From the DLV User Manual, Examples 2-27 to 2-32: the Cartoons Co.
 // employees and DLV's aggregate functions. DLV writes an aggregate in the
 // body (#count{I : over1000(I,W)} = X); DLQ writes it in the head and

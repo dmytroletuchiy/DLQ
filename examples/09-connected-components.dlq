@@ -1,3 +1,4 @@
+// picture: groups road component
 // Strongly connected components of a directed graph (towns and one-way
 // roads): two towns belong together when each can be reached from the other.
 // Each component is named after its alphabetically first town, found with a
