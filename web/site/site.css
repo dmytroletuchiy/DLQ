@@ -58,7 +58,8 @@ a { color: var(--accent); }
 }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: 0.05em; color: var(--fg); text-decoration: none; font-size: 18px; }
 .brand img { display: block; border-radius: 7px; }
-.top nav { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-left: auto; }
+.top nav { display: flex; align-items: center; gap: 18px; flex-wrap: nowrap; white-space: nowrap; margin-left: auto; }
+.top .button { white-space: nowrap; }
 .top nav a { color: var(--muted); text-decoration: none; font-size: 15px; }
 .top nav a:hover { color: var(--fg); }
 .top nav a.gh { display: inline-flex; align-items: center; gap: 6px; }
@@ -148,7 +149,8 @@ code { font-family: var(--mono); font-size: 0.92em; }
 
 /* Languages: the menu in the header, and the hint for a reader of another language. */
 .langs { position: relative; font-size: 14px; }
-.langs summary { list-style: none; cursor: pointer; color: var(--muted); padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; white-space: nowrap; }
+.langs summary { list-style: none; cursor: pointer; color: var(--muted); padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 13px; }
+.langs summary svg { display: block; }
 .langs summary::-webkit-details-marker { display: none; }
 .langs summary::after { content: ' ▾'; font-size: 11px; }
 .langs[open] summary, .langs summary:hover { color: var(--fg); border-color: var(--accent); }
@@ -198,11 +200,21 @@ kbd { font: 0.85em var(--mono); padding: 1px 5px; border: 1px solid var(--line);
   .hero-picture { max-width: 520px; }
 }
 
+/* A narrower window, or a language with longer words: the section links take
+   a row of their own under the brand, the languages and the IDE button. */
+@media (max-width: 1180px) {
+  .top { flex-wrap: wrap; row-gap: 6px; padding-top: 10px; padding-bottom: 6px; }
+  .top .langs { margin-left: auto; }
+  .top nav { order: 3; width: 100%; margin-left: 0; gap: 16px; overflow-x: auto; scrollbar-width: none; }
+  .top nav a { font-size: 14px; padding: 4px 0; }
+  section { scroll-margin-top: 92px; }
+}
+
 /* Phones: the section links take a row of their own under the brand and the
    IDE button; the example runs edge to edge in a smaller face. */
 @media (max-width: 600px) {
   .top { flex-wrap: wrap; row-gap: 6px; padding-top: 10px; padding-bottom: 6px; }
-  .top .button { margin-left: auto; padding: 6px 14px; }
+  .top .button { padding: 6px 14px; }
   .top nav {
     order: 3;
     width: 100%;

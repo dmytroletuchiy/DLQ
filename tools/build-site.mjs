@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HTML_LANG, LANGS, NAMES, SITE_PAGES, readLang, translatePage, unmark } from './i18n.mjs';
+import { HTML_LANG, LANGS, NAMES, SHORT, SITE_PAGES, readLang, translatePage, unmark } from './i18n.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = resolve(process.argv[2] || join(root, 'target', 'site'));
@@ -78,7 +78,9 @@ function languageParts(page, lang) {
   const alternates = LANGS.map((l) => `<link rel="alternate" hreflang="${HTML_LANG[l] ?? l}" href="${ORIGIN}${urlOf(l, path)}">`)
     .concat(`<link rel="alternate" hreflang="x-default" href="${ORIGIN}${path}">`).join('\n');
   const items = LANGS.map((l) => `<li><a href="${urlOf(l, path)}" hreflang="${HTML_LANG[l] ?? l}" lang="${HTML_LANG[l] ?? l}" data-l="${l}"${l === lang ? ' aria-current="page"' : ''}>${NAMES[l]}</a></li>`).join('');
-  const menu = `<details class="langs"><summary title="Language">${NAMES[lang]}</summary><ul>${items}</ul></details>`;
+  // a globe and a short code: flags stand for countries, not languages
+  const globe = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.3" d="M8 1.2a6.8 6.8 0 1 0 0 13.6A6.8 6.8 0 0 0 8 1.2Zm-6.8 6.8h13.6M8 1.2c1.9 1.9 2.8 4.2 2.8 6.8S9.9 12.9 8 14.8C6.1 12.9 5.2 10.6 5.2 8S6.1 3.1 8 1.2Z"/></svg>';
+  const menu = `<details class="langs"><summary title="${NAMES[lang]}" aria-label="Language: ${NAMES[lang]}">${globe}<span>${SHORT[lang]}</span></summary><ul>${items}</ul></details>`;
   // the choice is kept, so that the IDE opens in it; an English page offers a
   // reader whose browser asks for another language that language, once
   const script = `<script>
