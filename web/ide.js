@@ -746,6 +746,7 @@
     window.addEventListener('resize', () => { if (dbg) fitFacts(); });
     let drag = null;
     grip.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
       drag = { y: e.clientY, h: facts.offsetHeight };
       grip.setPointerCapture(e.pointerId);
       grip.classList.add('dragging');
@@ -758,8 +759,7 @@
       grip.classList.remove('dragging');
       writeStore(FACTS_KEY, String(facts.offsetHeight));
     };
-    grip.addEventListener('pointerup', end);
-    grip.addEventListener('pointercancel', end);
+    grip.addEventListener('lostpointercapture', end);  // released or cancelled
     grip.addEventListener('keydown', (e) => {
       if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
       e.preventDefault();
@@ -1378,7 +1378,11 @@
     const x = Math.min(Math.max(px, 240), rect.width - 246);
     split.style.setProperty('--left', `${Math.round(x)}px`);
   }
+  // the drag ends when the divider loses the pointer: on its release, but also when
+  // the browser cancels it (a gesture, a context menu, the window losing focus),
+  // which sends no pointerup - else the page kept the resize cursor
   divider.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
     divider.setPointerCapture(e.pointerId);
     divider.classList.add('dragging');
     document.body.classList.add('resizing');
@@ -1386,8 +1390,7 @@
   divider.addEventListener('pointermove', (e) => {
     if (divider.hasPointerCapture(e.pointerId)) setLeftWidth(e.clientX - split.getBoundingClientRect().left);
   });
-  divider.addEventListener('pointerup', (e) => {
-    divider.releasePointerCapture(e.pointerId);
+  divider.addEventListener('lostpointercapture', () => {
     divider.classList.remove('dragging');
     document.body.classList.remove('resizing');
     writeStore(LEFT_KEY, split.style.getPropertyValue('--left'));
