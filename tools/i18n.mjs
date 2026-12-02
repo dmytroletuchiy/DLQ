@@ -14,7 +14,7 @@
 //   examples  the comments of the programs in examples/ (see commentPieces)
 //   site  the content of each element marked data-t, and the content
 //         attribute of each meta marked data-t-content, in web/site/index.html
-//         and web/site/guide/index.html
+//         and the other pages of SITE_PAGES
 //   ide   the content of each element marked data-t in web/index.html, every
 //         title, placeholder and aria-label there, and the first argument of
 //         each t('...') in web/ide.js and web/picture.js
@@ -33,7 +33,7 @@ export const NAMES = {
 };
 /** A language's short mark for a button: a code a reader knows (UA, not uk, for Ukrainian). */
 export const SHORT = { en: 'EN', uk: 'UA', zh: 'ZH', es: 'ES', pt: 'PT', fr: 'FR', de: 'DE', ja: 'JA', ko: 'KO', it: 'IT', pl: 'PL', tr: 'TR' };
-export const SITE_PAGES = ['index.html', 'guide/index.html']; // under web/site
+export const SITE_PAGES = ['index.html', 'guide/index.html', 'history/index.html']; // under web/site
 
 export const norm = (s) => String(s).replace(/\s+/g, ' ').trim();
 

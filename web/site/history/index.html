@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-t>DLQ in 2004 — programs as SQL</title>
+<meta name="description" data-t-content content="How the DLQ system of 2004 ran on a relational database: each rule translated into one SQL statement, recursion evaluated as a loop of steps, and why the engine of 2026 evaluates programs itself.">
+<link rel="canonical" href="https://dlq-lang.org/history/">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body class="guide">
+<header class="top">
+  <a class="brand" href="../"><img src="../favicon.svg" alt="" width="28" height="28">DLQ</a>
+  <nav>
+    <a href="#system" data-t>The system</a>
+    <a href="#rules" data-t>Rules as SQL</a>
+    <a href="#loop" data-t>Recursion</a>
+    <a href="#today" data-t>Today</a>
+  </nav>
+  <a class="button" href="../ide/" data-t>Open the IDE</a>
+</header>
+
+<main>
+  <section class="intro">
+    <h1 data-t>DLQ in 2004: programs as SQL</h1>
+    <p class="lead" data-t>The system of the 2004 dissertation had no evaluator of its own. It translated each
+      DLQ rule into an SQL statement and let a relational database compute the facts, step after step.
+      This page tells how, from the dissertation's sections 3.3 and 4.2, and why the engine of 2026 evaluates
+      programs itself.</p>
+  </section>
+
+  <section id="system">
+    <h2 data-t>The system</h2>
+    <p data-t>The dissertation chose the algebraic way of evaluating a deductive database on purpose: a
+      relational database already stores the relations, and its optimizer and indexes do the joins, so the
+      system needed no storage of its own. Its parts:</p>
+    <ul class="points">
+      <li data-t><strong>DLQ Server</strong>, written in Delphi: it kept every deductive database in one
+        system file — the program, its internal representation, the users and the connection parameters —
+        and answered the users' queries. A small <strong>DLQ Agent</strong> restarted it if it stopped.</li>
+      <li data-t><strong>DLQ Client API</strong>: the functions an application called, over sockets, to send
+        commands and queries; so the system could join decision-support systems already at work.</li>
+      <li data-t><strong>A system library over ODBC</strong>: the link to the database server. A deductive
+        database was bound to InterBase, Oracle or MS SQL Server with a command such as
+        <code>create database minpath on interbase using 'dtl_odbc.dll'</code>. The extensional facts lived in
+        that database's tables, and the derived ones were written there too.</li>
+      <li data-t><strong>Many users at once</strong>: each derived relation had a hidden column for the
+        user's session, so that two users' derivations did not mix.</li>
+    </ul>
+    <p data-t>A query went through three stages: the program was optimized for it (the plan of evaluation,
+      and the query's constants pushed into the rules by static filtering), translated into SQL, and then
+      evaluated by a loop that ran the statements until no new fact appeared.</p>
+  </section>
+
+  <section id="rules">
+    <h2 data-t>A rule as an SQL statement</h2>
+    <p data-t>Each rule became one <code>INSERT … SELECT</code> statement. The translator was
+      syntax-directed: the grammar of DLQ carried attributes and semantic rules that built the
+      <code>FROM</code> and <code>WHERE</code> parts of the statement while the rule was parsed.</p>
+    <ul class="points">
+      <li data-t>Each predicate of the body is a table, named by the predicate and its place in the rule:
+        <code>path</code> first, <code>arc</code> second become <code>PATH PATH1, ARC ARC2</code>.</li>
+      <li data-t>A variable met twice joins the tables on the columns where it stands; a constant is a
+        condition on its column.</li>
+      <li data-t>A built-in predicate is written as its operator: <code>lt(L1, L2)</code> is <code>L1 &lt; L2</code>.</li>
+      <li data-t>An attributive <code>{ … }</code> is a subquery under <code>EXISTS</code>; a negated one,
+        <code>~{ … }</code>, is under <code>NOT EXISTS</code>.</li>
+      <li data-t>The head's terms are the <code>SELECT</code> list; an aggregate adds a
+        <code>GROUP BY</code>. A counter is not written: the system numbered each new row itself.</li>
+    </ul>
+    <p data-t>The dissertation's own example is the rule of the minimal paths that extends a path by an arc,
+      filtered for the paths from <code>'a'</code>:</p>
+<pre class="code">path(<span class="v">CNT</span>, <span class="v">OLD</span>, 'a', <span class="v">B</span>, <span class="v">LAX</span> + <span class="v">LXB</span>) :- path(<span class="v">OLD</span>, _, 'a', <span class="v">X</span>, <span class="v">LAX</span>), arc(<span class="v">X</span>, <span class="v">B</span>, <span class="v">LXB</span>),
+    <span class="n">~</span><span class="p">{</span> path(_, _, 'a', <span class="v">X</span>, <span class="v">L1AX</span>), lt(<span class="v">L1AX</span>, <span class="v">LAX</span>) <span class="p">}</span>,
+    <span class="n">~</span><span class="p">{</span> path(_, _, 'a', <span class="v">B</span>, <span class="v">LAB</span>), lt(<span class="v">LAB</span>, <span class="v">LAX</span> + <span class="v">LXB</span>) <span class="p">}</span>;</pre>
+    <p data-t>It became this statement:</p>
+<pre class="code"><span class="k">INSERT INTO</span> PATH (OLD_, BEG, END_, LEN)
+<span class="k">SELECT</span> PATH1.NUM, 'a', ARC2.END_, PATH1.LEN + ARC2.LEN
+<span class="k">FROM</span> PATH PATH1, ARC ARC2
+<span class="k">WHERE</span> (PATH1.BEG = 'a') <span class="k">AND</span> (PATH1.END_ = ARC2.BEG)
+  <span class="k">AND NOT EXISTS</span> (<span class="k">SELECT</span> * <span class="k">FROM</span> PATH PATH3
+                  <span class="k">WHERE</span> (PATH3.BEG = 'a') <span class="k">AND</span> (PATH3.END_ = PATH1.END_)
+                    <span class="k">AND</span> (PATH3.LEN &lt; PATH1.LEN))
+  <span class="k">AND NOT EXISTS</span> (<span class="k">SELECT</span> * <span class="k">FROM</span> PATH PATH5
+                  <span class="k">WHERE</span> (PATH5.BEG = 'a') <span class="k">AND</span> (PATH5.END_ = ARC2.END_)
+                    <span class="k">AND</span> (PATH5.LEN &lt; PATH1.LEN + ARC2.LEN));</pre>
+  </section>
+
+  <section id="loop">
+    <h2 data-t>Recursion as a loop</h2>
+    <p data-t>The SQL of the database servers of 2004 had no recursive queries. Recursive queries were in
+      the SQL:1999 standard, but MS SQL Server added them in 2005 and Oracle in 2009. So the system ran the
+      recursion itself: it executed the statements of the rules again and again, one step of derivation at a
+      time, until a step added no new row.</p>
+    <p data-t>Running every rule on the whole of its tables at each step would derive the old facts again.
+      The dissertation's principle of minimal iterative computation avoids that: every derived table gets a
+      <code>LEVEL</code> column, the number of the step that derived the row, and a recursive rule joins only
+      the rows the previous step added (the semi-naive method). A <code>NOT EXISTS</code> drops a row that is
+      already there. For the rule of ancestors:</p>
+<pre class="code">ancestor(<span class="v">X</span>, <span class="v">Z</span>) :- ancestor(<span class="v">X</span>, <span class="v">Y</span>), parent(<span class="v">Y</span>, <span class="v">Z</span>);</pre>
+<pre class="code"><span class="c">-- run at each step :LEVEL = 2, 3, 4 … until it inserts no row</span>
+<span class="k">INSERT INTO</span> ANCESTOR (ANC, DESCENDANT, LEVEL)
+<span class="k">SELECT</span> ANCESTOR1.ANC, PARENT2.CHILD, :LEVEL
+<span class="k">FROM</span> ANCESTOR ANCESTOR1, PARENT PARENT2
+<span class="k">WHERE</span> (ANCESTOR1.DESCENDANT = PARENT2.PAR)
+  <span class="k">AND</span> (ANCESTOR1.LEVEL = :LEVEL - 1)
+  <span class="k">AND NOT EXISTS</span> (<span class="k">SELECT</span> * <span class="k">FROM</span> ANCESTOR A
+                  <span class="k">WHERE</span> (A.ANC = ANCESTOR1.ANC) <span class="k">AND</span> (A.DESCENDANT = PARENT2.CHILD));</pre>
+    <p data-t>The step number is not only bookkeeping: DLQ's partial attributive <code>~{ … }</code> means
+      “does not exist yet”, at this step. The <code>NOT EXISTS</code> of the minimal paths above reads the
+      table as it stands at the step the rule runs in, so the steps are part of the program's meaning.</p>
+  </section>
+
+  <section id="today">
+    <h2 data-t>Today</h2>
+    <p data-t>SQL has recursive queries now, and a database runs the loop of steps itself. Written today,
+      the rule of ancestors is one query:</p>
+<pre class="code"><span class="k">WITH RECURSIVE</span> ancestor(anc, descendant) <span class="k">AS</span> (
+  <span class="k">SELECT</span> par, child <span class="k">FROM</span> parent
+  <span class="k">UNION</span>
+  <span class="k">SELECT</span> a.anc, p.child <span class="k">FROM</span> ancestor a <span class="k">JOIN</span> parent p <span class="k">ON</span> p.par = a.descendant
+)
+<span class="k">SELECT</span> * <span class="k">FROM</span> ancestor;</pre>
+    <p data-t>But a recursive query of SQL still cannot say everything a DLQ program says. In SQLite and
+      PostgreSQL its recursive part may not test its own table under <code>NOT EXISTS</code>, may not
+      aggregate it, and two predicates may not be defined through each other. So “no shorter path exists
+      yet” — the heart of the minimal paths — has no recursive query, and neither have counters, the
+      search for models or weak constraints.</p>
+    <p data-t>That is why the engine of 2026 evaluates programs itself, in Rust, without a database server,
+      and runs in the browser. It keeps the step-wise evaluation the dissertation defined: the
+      <code>LEVEL</code> column of 2004 is the step each fact carries, which the IDE's debugger replays
+      step by step. What else is new since 2004 is listed <a href="../#new">on the home page</a>.</p>
+  </section>
+</main>
+
+<footer class="bottom">© 2004–2026 <a href="../#authors" data-t>The DLQ authors</a> · DLQ — Quantified Datalog · <a href="../" data-t>dlq-lang.org</a> · <a href="https://github.com/dmytroletuchiy/DLQ" data-t>Source on GitHub</a></footer>
+</body>
+</html>

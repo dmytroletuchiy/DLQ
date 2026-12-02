@@ -124,7 +124,8 @@ node tools/build-site.mjs       # the website, into target/site
 
 GitHub Actions (`.github/workflows/ci.yml`) runs the tests and the
 WebAssembly smoke test on every push and pull request. Each push to `main`
-then builds the website — `web/site/` as the home page and the guide, in every
+then builds the website — `web/site/` as the home page, the guide and the page
+on the history of DLQ (how the 2004 system ran programs as SQL), in every
 language, the IDE under `/ide/` —
 and deploys it to GitHub Pages at https://dlq-lang.org.
 

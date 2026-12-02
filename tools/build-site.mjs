@@ -1,7 +1,8 @@
 // Builds the website into a folder (default target/site):
 //   /               web/site/         the home page, in English
 //   /guide/         web/site/guide/   the guide to the IDE
-//   /<lang>/, /<lang>/guide/          the same pages in each other language
+//   /history/       web/site/history/ DLQ in 2004: programs as SQL
+//   /<lang>/, /<lang>/guide/, …       the same pages in each other language
 //                                     (i18n/<lang>.json; see tools/i18n.mjs)
 //   /ide/           web/              the IDE, with the engine built to WebAssembly
 // GitHub Actions deploys the folder to GitHub Pages (https://dlq-lang.org).
