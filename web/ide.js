@@ -653,7 +653,7 @@
     }).join('') + (st.facts.length > SHOW ? `<li class="more">${esc(t('and {n} more', { n: st.facts.length - SHOW }))}</li>` : '');
     $('dbgBack').disabled = $('dbgFirst').disabled = dbg.k === 0;
     $('dbgNext').disabled = $('dbgCont').disabled = dbg.k === max;
-    $('dbgPlay').innerHTML = dbg.playing ? `&#9208; ${t('Pause')}` : `&#9205; ${t('Play')}`;
+    $('dbgPlay').innerHTML = dbg.playing ? `&#9208; <span class="lbl">${t('Pause')}</span>` : `&#9205; <span class="lbl">${t('Play')}</span>`;
     render();
     const first = [...st.rules].map((ri) => dbg.r.rules[ri]?.line).filter(Boolean).sort((a, b) => a - b)[0];
     if (first) revealLine(first, false);

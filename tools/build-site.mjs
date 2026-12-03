@@ -93,6 +93,14 @@ function languageParts(page, lang) {
     var menu = document.querySelector('.langs');
     document.addEventListener('click', function (e) { if (menu.open && !menu.contains(e.target)) menu.open = false; });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+    // a phone's menu button opens the section links; a link chosen, a click
+    // outside or Esc closes them
+    var topBar = document.querySelector('.top'), navBtn = document.querySelector('.nav-btn');
+    function openNav(on) { topBar.classList.toggle('open', on); navBtn.setAttribute('aria-expanded', String(on)); }
+    navBtn.addEventListener('click', function () { openNav(!topBar.classList.contains('open')); });
+    document.querySelectorAll('.top nav a').forEach(function (a) { a.addEventListener('click', function () { openNav(false); }); });
+    document.addEventListener('click', function (e) { if (topBar.classList.contains('open') && !topBar.contains(e.target)) openNav(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && topBar.classList.contains('open')) { openNav(false); navBtn.focus(); } });
     if (here !== 'en') { keep(here); return; }
     var kept; try { kept = localStorage.getItem(KEY); } catch (e) { kept = null; }
     if (kept) return;

@@ -232,7 +232,8 @@
   "SQL has recursive queries now, and a database runs the loop of steps itself. Written today, the rule of ancestors is one query:": "如今 SQL 已有递归查询，逐步的循环由数据库自己运行。若在今天编写，祖先规则只需一个查询：",
   "But a recursive query of SQL still cannot say everything a DLQ program says. In SQLite and PostgreSQL its recursive part may not test its own table under <code>NOT EXISTS</code>, may not aggregate it, and two predicates may not be defined through each other. So “no shorter path exists yet” — the heart of the minimal paths — has no recursive query, and neither have counters, the search for models or weak constraints.": "但 SQL 的递归查询仍然无法表达 DLQ 程序所能表达的一切。在 SQLite 和 PostgreSQL 中，其递归部分不能在 <code>NOT EXISTS</code> 之下检查自身的表，不能对其做聚合，两个谓词也不能相互定义。因此，“尚不存在更短的路径” — 最小路径的核心 — 无法写成递归查询，计数器、模型搜索和弱约束也同样无法写成。",
   "That is why the engine of 2026 evaluates programs itself, in Rust, without a database server, and runs in the browser. It keeps the step-wise evaluation the dissertation defined: the <code>LEVEL</code> column of 2004 is the step each fact carries, which the IDE's debugger replays step by step. What else is new since 2004 is listed <a href=\"../#new\">on the home page</a>.": "正因如此，2026 年的引擎用 Rust 自己对程序求值，不需要数据库服务器，并且可在浏览器中运行。它保留了论文所定义的逐步求值：2004 年的 <code>LEVEL</code> 列就是每个事实所带的步，IDE 的调试器会逐步重放它。2004 年以来的其他新增内容列在<a href=\"../#new\">主页</a>上。",
-  "How the DLQ system of 2004 ran on a relational database: each rule translated into one SQL statement, recursion evaluated as a loop of steps, and why the engine of 2026 evaluates programs itself.": "2004 年的 DLQ 系统如何在关系数据库上运行：每条规则翻译为一条 SQL 语句，递归作为逐步的循环来求值，以及 2026 年的引擎为何自己对程序求值。"
+  "How the DLQ system of 2004 ran on a relational database: each rule translated into one SQL statement, recursion evaluated as a loop of steps, and why the engine of 2026 evaluates programs itself.": "2004 年的 DLQ 系统如何在关系数据库上运行：每条规则翻译为一条 SQL 语句，递归作为逐步的循环来求值，以及 2026 年的引擎为何自己对程序求值。",
+  "Menu": "菜单"
  },
  "ide": {
   "Quantified Datalog": "量化 Datalog",

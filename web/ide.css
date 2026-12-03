@@ -85,6 +85,8 @@ body {
 }
 
 .limit { color: var(--muted); display: flex; align-items: center; gap: 6px; }
+/* the toolbar's icons stand for its words on a phone */
+.bar .ico { display: none; }
 .limit input { width: 6.5em; }
 
 #run {
@@ -551,7 +553,8 @@ tbody tr:nth-child(even) { background: var(--row-alt); }
   .divider { display: none; }
   .editor-pane { border-bottom: 1px solid var(--line); }
   .bar { padding: 8px 16px; }
-  .status { margin-left: 0; width: 100%; }
+  .status { margin-left: 0; width: 100%; order: 2; }
+  .bar .gh { order: 1; }  /* beside the buttons, not under the status */
   .split:has(.debug:not([hidden])) { grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); }
 }
 
@@ -563,31 +566,34 @@ tbody tr:nth-child(even) { background: var(--row-alt); }
   html, body { height: auto; }
   body { display: block; }
 
-  .bar {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas:
-      "brand examples mode"
-      "limit limit run"
-      "data data export"
-      "status help gh";
-    gap: 8px;
-    padding: 8px 12px;
-  }
+  /* the brand, the example and the mode; then icons - the step limit, the
+     data, the export, help and the source - and Debug and Run at the right;
+     the status under them. A button's word stays its accessible name. */
+  .bar { gap: 8px 5px; padding: 8px 12px; }
+  .bar::before { content: ''; order: 4; flex-basis: 100%; }
   .sub { display: none; }
-  .brand { grid-area: brand; }
-  #examples { grid-area: examples; width: 100%; }
-  #mode { grid-area: mode; }
-  .limit { grid-area: limit; }
-  .limit input { width: 6em; }
-  .run-wrap { grid-area: run; }
-  #run { padding: 6px 22px; }
-  .data { grid-area: data; }
-  .menu-wrap { grid-area: export; justify-self: end; }
-  .status { grid-area: status; font-size: 12px; }
-  .bar .gh { grid-area: gh; justify-self: end; }
-  .help-wrap { grid-area: help; justify-self: end; }
+  .brand { order: 1; }
+  #examples { order: 2; flex: 1; min-width: 0; }
+  #mode { order: 3; max-width: 40%; }
+  .limit { order: 5; gap: 4px; }
+  .limit input { width: 4.3em; appearance: textfield; -moz-appearance: textfield; }  /* no spinner: typed on a phone */
+  .limit input::-webkit-inner-spin-button, .limit input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .data { order: 6; }
+  .data-list:empty { display: none; }
+  .menu-wrap { order: 7; }
+  .help-wrap { order: 8; }
+  .bar .gh { order: 9; }
+  .run-wrap { order: 10; margin-left: auto; display: inline-flex; gap: 6px; }
+  .status { order: 11; flex-basis: 100%; margin-left: 0; font-size: 12px; }
   .bar select, .bar input, .bar button { padding: 6px 8px; }
+  .bar .ico { display: block; }
+  .bar .lbl, .debug-bar .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .bar button:has(.ico) { display: inline-flex; align-items: center; gap: 2px; min-width: 34px; min-height: 34px; justify-content: center; }
+  #run { padding: 6px 13px; }
+  /* the export and help menus open under the toolbar, across it */
+  .bar { position: relative; }
+  .bar .menu-wrap { position: static; }
+  .bar .menu { left: 12px; right: 12px; top: calc(100% - 4px); min-width: 0; max-width: none; }
 
   .split { display: block; }
   .editor-pane { height: 64vh; height: 64svh; min-height: 320px; border-bottom: 1px solid var(--line); }

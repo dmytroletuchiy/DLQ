@@ -64,6 +64,9 @@ a { color: var(--accent); }
 .top nav a:hover { color: var(--fg); }
 .top nav a.gh { display: inline-flex; align-items: center; gap: 6px; }
 .top nav a.gh svg { display: block; }
+/* the menu button stands for the section links on a phone */
+.nav-btn { display: none; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 main { max-width: 960px; margin: 0 auto; padding: 0 16px; }
 section { padding: 40px 0 8px; scroll-margin-top: 56px; }
@@ -202,7 +205,7 @@ kbd { font: 0.85em var(--mono); padding: 1px 5px; border: 1px solid var(--line);
 
 /* A narrower window, or a language with longer words: the section links take
    a row of their own under the brand, the languages and the IDE button. */
-@media (max-width: 1180px) {
+@media (min-width: 601px) and (max-width: 1180px) {
   .top { flex-wrap: wrap; row-gap: 6px; padding-top: 10px; padding-bottom: 6px; }
   .top .langs { margin-left: auto; }
   .top nav { order: 3; width: 100%; margin-left: 0; gap: 16px; overflow-x: auto; scrollbar-width: none; }
@@ -210,24 +213,49 @@ kbd { font: 0.85em var(--mono); padding: 1px 5px; border: 1px solid var(--line);
   section { scroll-margin-top: 92px; }
 }
 
-/* Phones: the section links take a row of their own under the brand and the
-   IDE button; the example runs edge to edge in a smaller face. */
+/* Phones: one row - the brand, the languages, the IDE button and a menu button
+   that opens the section links as a list under the bar; the example runs edge
+   to edge in a smaller face. */
 @media (max-width: 600px) {
-  .top { flex-wrap: wrap; row-gap: 6px; padding-top: 10px; padding-bottom: 6px; }
+  .top { gap: 10px; padding-top: 10px; padding-bottom: 10px; }
+  .top .langs { margin-left: auto; }
   .top .button { padding: 6px 14px; }
-  .top nav {
-    order: 3;
-    width: 100%;
-    margin-left: 0;
-    flex-wrap: nowrap;
-    gap: 16px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    white-space: nowrap;
+  .nav-btn {
+    order: 5;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 36px;
+    padding: 0;
+    color: var(--fg);
+    background: none;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    cursor: pointer;
   }
-  .top nav a { font-size: 14px; padding: 4px 0; }
-  .top nav a.gh span { display: none; }  /* the icon alone; the link keeps its title */
-  section { padding-top: 32px; scroll-margin-top: 92px; }
+  .nav-btn svg { display: block; }
+  .top.open .nav-btn { border-color: var(--accent); color: var(--accent); }
+  .top nav {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    margin: 0;
+    padding: 6px 0;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
+    white-space: normal;
+  }
+  .top.open nav { display: flex; }
+  .top nav a { color: var(--fg); font-size: 16px; padding: 11px 16px; }
+  .top nav a:active, .top nav a:hover { background: var(--bg); }
+  section { padding-top: 32px; scroll-margin-top: 68px; }
   .hero { padding-top: 28px; }
   .lead { font-size: 17px; }
   .code {
