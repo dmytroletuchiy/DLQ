@@ -298,3 +298,7 @@ Results export as an **SQL script** (`CREATE TABLE` + `INSERT`, with a
 - Writing into a live database server, and the system commands of the
   dissertation's DLQ super-language (`create database ... on ...`).
 - `date` arithmetic and declared string lengths are not enforced.
+
+## License
+
+MIT: see [LICENSE.md](LICENSE.md).

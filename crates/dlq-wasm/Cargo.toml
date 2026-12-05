@@ -4,6 +4,7 @@ description = "WebAssembly entry points of the DLQ engine for the browser IDE"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 homepage.workspace = true
 repository.workspace = true
 documentation.workspace = true
