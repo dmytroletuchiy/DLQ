@@ -6,6 +6,11 @@ members = ["crates/dlq-core", "crates/dlq-cli", "crates/dlq-wasm"]
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
+homepage = "https://dlq-lang.org/"
+repository = "https://github.com/dmytroletuchiy/DLQ"
+documentation = "https://dlq-lang.org/guide/"
+keywords = ["datalog", "logic-programming", "deductive-database", "answer-set", "rule-engine"]
+categories = ["database-implementations"]
 
 [profile.release]
 opt-level = 3

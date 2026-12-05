@@ -81,6 +81,7 @@ jobs:
     needs: site
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pages: write
       id-token: write
     concurrency:
@@ -92,3 +93,10 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+      # Bing and the other IndexNow engines hear of the new pages at once;
+      # a refusal there does not fail the deploy.
+      - uses: actions/checkout@v4
+      - name: IndexNow
+        continue-on-error: true
+        run: node tools/indexnow.mjs

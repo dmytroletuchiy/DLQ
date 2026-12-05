@@ -4,6 +4,11 @@ description = "WebAssembly entry points of the DLQ engine for the browser IDE"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+homepage.workspace = true
+repository.workspace = true
+documentation.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [lib]
 crate-type = ["cdylib", "rlib"]
