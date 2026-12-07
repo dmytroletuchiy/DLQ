@@ -2038,17 +2038,25 @@
 
   // ---- links: the IDE opened in a given state ----
   //
-  //   ide/?example=minpath&view=graph&graph=pdg&node=path
-  //   ide/?example=minpath&debug=3        (step 3 of a debugging session)
-  //   ide/?example=ancestors&why=ancestor:4   (the derivation of a fact)
-  //   ide/?example=towers-of-hanoi&view=picture&frame=7
+  //   ide/#example=minpath&view=graph&graph=pdg&node=path
+  //   ide/#example=minpath&debug=3        (step 3 of a debugging session)
+  //   ide/#example=ancestors&why=ancestor:4   (the derivation of a fact)
+  //   ide/#example=towers-of-hanoi&view=picture&frame=7
+  //
+  // The state is in the fragment, so that every such link is the one page
+  // ide/ to a search engine, not a page of its own. A link of the older form,
+  // with the state in the query (ide/?example=...), opens the same and shows
+  // the address in the fragment's form.
   //
   // example: an example's name as the examples list shows it; mode: compute,
   // search or stable; view: model, graph or picture; tab: a relation; graph:
   // pdg, goa, gza or vars:R1; node: a graph node to go to; debug: a step;
   // why: relation:row; frame: a picture's frame, still; show: film, the
   // search that found the models; left: data.
-  const link = new URLSearchParams(location.search);
+  const link = new URLSearchParams(location.hash.includes('=') ? location.hash.slice(1) : location.search);
+  if (location.search.includes('=') && !location.hash.includes('=')) {
+    history.replaceState(null, '', `${location.pathname}#${location.search.slice(1)}`);
+  }
 
   function linkedExample() {
     const name = link.get('example');

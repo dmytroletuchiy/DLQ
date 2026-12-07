@@ -32,7 +32,7 @@
     <h1 data-t>The DLQ IDE</h1>
     <p class="lead" data-t>Write a DLQ program on the left, see its model on the right. The IDE runs the
       engine in your browser: nothing is sent anywhere, and it works offline once loaded.</p>
-    <figure class="shot"><a href="../ide/?example=minpath&amp;tab=minpath"><img src="img/ide.png" alt="" width="1280" height="760"></a>
+    <figure class="shot"><a href="../ide/#example=minpath&amp;tab=minpath"><img src="img/ide.png" alt="" width="1280" height="760"></a>
       <figcaption data-t>The minimal paths example: the program on the left, the relation <code>minpath</code> on the right.</figcaption></figure>
     <p data-t>Every screenshot here is a link that opens the IDE in the same state, so you can try each
       thing as you read.</p>
@@ -84,7 +84,7 @@
       <li data-t><strong>Models.</strong> A search shows a button for each model it found, with its cost when
         there are weak constraints; restrictions that a computed model breaks are listed in red.</li>
     </ul>
-    <figure class="shot"><a href="../ide/?example=minpath&amp;why=minpath:7"><img src="img/why.png" alt="" width="1280" height="760" loading="lazy"></a>
+    <figure class="shot"><a href="../ide/#example=minpath&amp;why=minpath:7"><img src="img/why.png" alt="" width="1280" height="760" loading="lazy"></a>
       <figcaption data-t>Why is the path from c to b of length 4 a minimal path? Rule R3 made it from a path, which R2
         made from a shorter path and an arc.</figcaption></figure>
   </section>
@@ -94,7 +94,7 @@
     <p data-t><strong>Debug</strong> runs the program and replays it one step of the evaluation at a time,
       as a debugger steps through code. Step 0 is the given facts; each step after it applies the rules
       to the facts derived before, and a stratum ends with a step that derives nothing new.</p>
-    <figure class="shot"><a href="../ide/?example=minpath&amp;debug=3"><img src="img/debug.png" alt="" width="1280" height="760" loading="lazy"></a>
+    <figure class="shot"><a href="../ide/#example=minpath&amp;debug=3"><img src="img/debug.png" alt="" width="1280" height="760" loading="lazy"></a>
       <figcaption data-t>Step 3 of minimal paths: rule R2 fired and added six paths. The tables show the model as it was
         after the step, the new rows shaded.</figcaption></figure>
     <ul class="points">
@@ -135,7 +135,7 @@
         <tr><th data-t>Why …</th><td data-t>The derivation of a fact, after you ask <em>Why?</em> for it.</td></tr>
       </tbody>
     </table>
-    <figure class="shot"><a href="../ide/?example=ancestors&amp;graph=pdg&amp;node=ancestor"><img src="img/graph.png" alt="" width="1280" height="760" loading="lazy"></a>
+    <figure class="shot"><a href="../ide/#example=ancestors&amp;graph=pdg&amp;node=ancestor"><img src="img/graph.png" alt="" width="1280" height="760" loading="lazy"></a>
       <figcaption data-t>The node <code>ancestor</code>, clicked: its declaration banded, its six mentions shaded.</figcaption></figure>
   </section>
 
@@ -145,13 +145,13 @@
       of Hanoi moving, a map being coloured, shortest paths being found. It does so with a comment line
       at its top, a kind of picture followed by the relations it reads:</p>
 <pre class="code"><span class="c">// picture: towers plan start stick</span></pre>
-    <figure class="shot"><a href="../ide/?example=towers-of-hanoi&amp;view=picture&amp;frame=7"><img src="img/picture.png" alt="" width="1280" height="760" loading="lazy"></a>
+    <figure class="shot"><a href="../ide/#example=towers-of-hanoi&amp;view=picture&amp;frame=7"><img src="img/picture.png" alt="" width="1280" height="760" loading="lazy"></a>
       <figcaption data-t>The Towers of Hanoi, move 7 of 15.</figcaption></figure>
     <p data-t>The <em>Picture</em> tab plays it (<kbd>Space</kbd>), steps through it frame by frame, and
       <em>Video</em> records it as a video file. For a model search, the colouring, seating, matching,
       pick and arcs pictures can also play <em>how the search found them</em>: every choice, dead end
       and model in turn, beside the tree of the search.</p>
-    <figure class="shot"><a href="../ide/?example=map-colouring&amp;view=picture&amp;show=film&amp;frame=40"><img src="img/search.png" alt="" width="1280" height="760" loading="lazy"></a>
+    <figure class="shot"><a href="../ide/#example=map-colouring&amp;view=picture&amp;show=film&amp;frame=40"><img src="img/search.png" alt="" width="1280" height="760" loading="lazy"></a>
       <figcaption data-t>The search for colourings of a map: the tree of its choices on the right, its dead ends in red.</figcaption></figure>
     <h3 data-t>The kinds of picture</h3>
     <p data-t>Each kind takes the names of the relations it draws, in this order; the example in brackets
@@ -209,7 +209,7 @@
       <li data-t><strong>Export</strong> saves the result as an SQL script (<code>CREATE TABLE</code> and
         <code>INSERT</code> for the derived relations), the table shown as CSV, or all tables as a zip of CSV files.</li>
     </ul>
-    <figure class="shot"><a href="../ide/?example=bill-of-materials&amp;left=data&amp;tab=total"><img src="img/data.png" alt="" width="1280" height="760" loading="lazy"></a>
+    <figure class="shot"><a href="../ide/#example=bill-of-materials&amp;left=data&amp;tab=total"><img src="img/data.png" alt="" width="1280" height="760" loading="lazy"></a>
       <figcaption data-t>The bill of materials: its components as an editable table, the totals it derives on the right.</figcaption></figure>
   </section>
 
@@ -233,9 +233,9 @@
   <section id="links">
     <h2 data-t>Links to a state</h2>
     <p data-t>A link can open the IDE on an example in a given state, to share it or to point at something:</p>
-<pre class="code">dlq-lang.org/ide/?example=minpath&amp;debug=3
-dlq-lang.org/ide/?example=ancestors&amp;graph=pdg&amp;node=ancestor
-dlq-lang.org/ide/?example=towers-of-hanoi&amp;view=picture&amp;frame=7</pre>
+<pre class="code">dlq-lang.org/ide/#example=minpath&amp;debug=3
+dlq-lang.org/ide/#example=ancestors&amp;graph=pdg&amp;node=ancestor
+dlq-lang.org/ide/#example=towers-of-hanoi&amp;view=picture&amp;frame=7</pre>
     <p data-t><code>example</code> is an example's name as the list shows it; <code>mode</code> compute, search or
       stable; <code>view</code> model, graph or picture; <code>tab</code> a relation; <code>graph</code> pdg, goa,
       gza or vars:R1; <code>node</code> a graph node to go to; <code>debug</code> a step; <code>why</code>

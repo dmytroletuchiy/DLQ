@@ -68,7 +68,12 @@ function relink(html, page, lang) {
     const u = new URL(ref.replace(/&amp;/g, '&'), here);
     let path = u.pathname;
     if (SITE_PAGES.some((pg) => pathOf(pg) === path)) path = urlOf(lang, path);
-    else if (path.startsWith('/ide/')) u.searchParams.set('lang', lang);
+    else if (path.startsWith('/ide/')) {
+      // the IDE's state, its language too, is in the fragment (see web/ide.js)
+      const state = new URLSearchParams(u.hash.slice(1));
+      state.set('lang', lang);
+      return ` ${attr}="${path}#${state.toString().replace(/&/g, '&amp;')}"`;
+    }
     return ` ${attr}="${path}${u.search.replace(/&/g, '&amp;')}${u.hash}"`;
   });
 }

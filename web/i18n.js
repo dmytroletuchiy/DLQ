@@ -3,7 +3,8 @@
 // (i18n/<lang>.json, made into web/i18n/<lang>.js by tools/build-web.mjs).
 //
 // A page loads this file first. It settles the page's language - the page's
-// own (a translated page of the site), else ?lang=, else the one chosen
+// own (a translated page of the site), else lang= in the address's fragment
+// (or, in an older link, its query), else the one chosen
 // before, else the browser's - and, for a language other than English, loads
 // its table before the scripts after it run. Then
 //   DLQi18n.t('Step {k} of {n}', { k, n })   a text in the page's language
@@ -24,7 +25,7 @@
   function settle() {
     const fixed = document.documentElement.dataset.lang;
     if (fixed) return fixed;
-    const asked = new URLSearchParams(location.search).get('lang');
+    const asked = new URLSearchParams(location.hash.slice(1)).get('lang') ?? new URLSearchParams(location.search).get('lang');
     if (asked && codes.includes(asked)) return asked;
     const kept = read();
     if (kept && codes.includes(kept)) return kept;
@@ -71,9 +72,14 @@
   /** Chooses a language for good: it is kept, and the page reloads in it. */
   function choose(code) {
     try { localStorage.setItem(KEY, code); } catch { /* storage unavailable */ }
+    // in the fragment, beside the IDE's state (see web/ide.js), where it is read first
     const url = new URL(location.href);
-    url.searchParams.set('lang', code);
-    location.href = url.toString();
+    url.searchParams.delete('lang');
+    const state = new URLSearchParams(url.hash.slice(1));
+    state.set('lang', code);
+    url.hash = state.toString();
+    history.replaceState(null, '', url.toString());
+    location.reload();
   }
 
   window.DLQi18n = { lang, languages: LANGUAGES, t, apply, choose, add: (code, table) => { tables[code] = table; } };
